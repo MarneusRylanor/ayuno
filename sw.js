@@ -1,0 +1,70 @@
+// Offline-first service worker. Bump VERSION on every release so clients pick up new files.
+const VERSION = 'ayuno-v1';
+const ASSETS = [
+  './',
+  'index.html',
+  'styles.css',
+  'manifest.webmanifest',
+  'js/main.js',
+  'js/core/store.js',
+  'js/core/protocols.js',
+  'js/core/phases.js',
+  'js/core/time.js',
+  'js/core/stats.js',
+  'js/content/safety.js',
+  'js/content/guide.js',
+  'js/ui/confetti.js',
+  'icons/icon.svg',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/apple-touch-icon.png',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+// Network first for navigations (fresh releases), cache first for static assets.
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(VERSION).then((c) => c.put('index.html', copy));
+          return res;
+        })
+        .catch(() => caches.match('index.html')),
+    );
+    return;
+  }
+  event.respondWith(
+    caches.match(req).then(
+      (hit) =>
+        hit ||
+        fetch(req).then((res) => {
+          const copy = res.clone();
+          caches.open(VERSION).then((c) => c.put(req, copy));
+          return res;
+        }),
+    ),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then((list) => (list[0] ? list[0].focus() : self.clients.openWindow('./'))),
+  );
+});

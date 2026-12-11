@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070a18">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ayuno">
+  <meta name="description" content="Temporizador de ayuno intermitente con etapas basadas en evidencia.">
+  <title>Ayuno</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bg" aria-hidden="true">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+    <div class="grain"></div>
+  </div>
+
+  <main id="app" class="app" aria-live="polite"></main>
+
+  <nav class="tabbar glass" aria-label="Secciones">
+    <button class="tab" data-tab="timer" aria-label="Ayuno">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>
+      <span>Ayuno</span>
+    </button>
+    <button class="tab" data-tab="phases" aria-label="Etapas">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18c3-8 13-8 16 0"/><circle cx="6" cy="14" r="1.6"/><circle cx="12" cy="9.5" r="1.6"/><circle cx="18" cy="14" r="1.6"/></svg>
+      <span>Etapas</span>
+    </button>
+    <button class="tab" data-tab="progress" aria-label="Progreso">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>
+      <span>Progreso</span>
+    </button>
+    <button class="tab" data-tab="guide" aria-label="Guía">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+      <span>Guía</span>
+    </button>
+  </nav>
+
+  <div id="sheet-root"></div>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

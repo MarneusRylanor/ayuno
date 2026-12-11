@@ -1,0 +1,149 @@
+// Local-only persistence. Schema is versioned so a native iOS app can import the same JSON export.
+//
+// State shape (version 1):
+// {
+//   version: 1,
+//   settings: { protocolId, safetyAcceptedAt, medicalAckAt, theme },
+//   active: null | { start, targetHours, protocolId },
+//   fasts: [{ id, start, end, targetHours, protocolId, note }],
+//   weights: [{ id, at, kg }]
+// }
+// All times are epoch milliseconds.
+
+export const SCHEMA_VERSION = 1;
+export const STORAGE_KEY = 'ayuno.state.v1';
+
+export function emptyState() {
+  return {
+    version: SCHEMA_VERSION,
+    settings: { protocolId: '16-8', safetyAcceptedAt: null, medicalAckAt: null },
+    active: null,
+    fasts: [],
+    weights: [],
+  };
+}
+
+export function newId() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+
+function cleanFast(f) {
+  if (!f || !isNum(f.start) || !isNum(f.end) || f.end < f.start || !isNum(f.targetHours)) return null;
+  return {
+    id: typeof f.id === 'string' ? f.id : newId(),
+    start: f.start,
+    end: f.end,
+    targetHours: f.targetHours,
+    protocolId: typeof f.protocolId === 'string' ? f.protocolId : 'custom',
+    note: typeof f.note === 'string' ? f.note.slice(0, 500) : '',
+  };
+}
+
+function cleanWeight(w) {
+  if (!w || !isNum(w.at) || !isNum(w.kg) || w.kg <= 0 || w.kg > 500) return null;
+  return { id: typeof w.id === 'string' ? w.id : newId(), at: w.at, kg: Math.round(w.kg * 10) / 10 };
+}
+
+// Validate and normalise anything loaded or imported. Unknown fields are dropped.
+export function normalize(raw) {
+  const base = emptyState();
+  if (!raw || typeof raw !== 'object') return base;
+  const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+  base.settings = {
+    protocolId: typeof s.protocolId === 'string' ? s.protocolId : base.settings.protocolId,
+    safetyAcceptedAt: isNum(s.safetyAcceptedAt) ? s.safetyAcceptedAt : null,
+    medicalAckAt: isNum(s.medicalAckAt) ? s.medicalAckAt : null,
+  };
+  const a = raw.active;
+  if (a && isNum(a.start) && isNum(a.targetHours)) {
+    base.active = {
+      start: a.start,
+      targetHours: a.targetHours,
+      protocolId: typeof a.protocolId === 'string' ? a.protocolId : 'custom',
+    };
+  }
+  base.fasts = (Array.isArray(raw.fasts) ? raw.fasts : [])
+    .map(cleanFast)
+    .filter(Boolean)
+    .sort((x, y) => y.start - x.start);
+  base.weights = (Array.isArray(raw.weights) ? raw.weights : [])
+    .map(cleanWeight)
+    .filter(Boolean)
+    .sort((x, y) => x.at - y.at);
+  return base;
+}
+
+export function load(storage) {
+  try {
+    const txt = storage.getItem(STORAGE_KEY);
+    return txt ? normalize(JSON.parse(txt)) : emptyState();
+  } catch {
+    return emptyState();
+  }
+}
+
+export function save(storage, state) {
+  storage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+export function exportJson(state) {
+  return JSON.stringify({ ...state, exportedAt: Date.now(), app: 'ayuno-pwa' }, null, 2);
+}
+
+export function importJson(text) {
+  const parsed = JSON.parse(text);
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.fasts)) {
+    throw new Error('El archivo no es una copia válida de la app.');
+  }
+  return normalize(parsed);
+}
+
+// ---- Pure state transitions (return a new state) ----
+
+export function startFast(state, { start, targetHours, protocolId }) {
+  if (state.active) throw new Error('Ya hay un ayuno en curso.');
+  return { ...state, active: { start, targetHours, protocolId } };
+}
+
+export function editActiveStart(state, start, nowMs = Date.now()) {
+  if (!state.active) throw new Error('No hay ayuno en curso.');
+  if (start > nowMs) throw new Error('El inicio no puede estar en el futuro.');
+  return { ...state, active: { ...state.active, start } };
+}
+
+export function endFast(state, end = Date.now()) {
+  if (!state.active) throw new Error('No hay ayuno en curso.');
+  const { start, targetHours, protocolId } = state.active;
+  const fast = { id: newId(), start, end: Math.max(end, start), targetHours, protocolId, note: '' };
+  return { state: { ...state, active: null, fasts: [fast, ...state.fasts] }, fast };
+}
+
+export function cancelFast(state) {
+  return { ...state, active: null };
+}
+
+export function updateFast(state, id, patch) {
+  const fasts = state.fasts.map((f) => {
+    if (f.id !== id) return f;
+    const next = { ...f, ...patch };
+    if (next.end < next.start) throw new Error('El fin no puede ser antes del inicio.');
+    return next;
+  });
+  return { ...state, fasts: fasts.sort((x, y) => y.start - x.start) };
+}
+
+export function deleteFast(state, id) {
+  return { ...state, fasts: state.fasts.filter((f) => f.id !== id) };
+}
+
+export function addWeight(state, kg, at = Date.now()) {
+  const w = cleanWeight({ id: newId(), at, kg: Number(kg) });
+  if (!w) throw new Error('Peso no válido.');
+  return { ...state, weights: [...state.weights, w].sort((x, y) => x.at - y.at) };
+}
+
+export function deleteWeight(state, id) {
+  return { ...state, weights: state.weights.filter((w) => w.id !== id) };
+}
