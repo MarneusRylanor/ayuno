@@ -12,7 +12,8 @@ import { deriveGame, toggleHabit, rest, skipRetiredBoss } from './core/game.js';
 import * as realm from './ui/realm.js';
 import { shareSheet } from './ui/share.js';
 import { playLuz } from './ui/games/luz.js';
-import { canPlayLuz, recordLuz } from './core/minigames.js';
+import { canPlayLuz, recordLuz, canPlayForja, recordForja, RUNE_NAMES } from './core/minigames.js';
+import { playForja } from './ui/games/forja.js';
 import * as social from './ui/social-ui.js';
 
 const app = document.getElementById('app');
@@ -792,6 +793,18 @@ function bind() {
   $('#stop-btn')?.addEventListener('click', () => realm.stopSheet(ctx(), () => endSheet()));
   $('#class-btn')?.addEventListener('click', () => realm.classSheet(ctx()));
   $('#share-btn')?.addEventListener('click', () => shareSheet(ctx(), game()));
+  $('#forja-btn')?.addEventListener('click', () => {
+    const can = canPlayForja(!!state.active);
+    if (!can.ok) return toast(can.reason);
+    playForja({
+      extra: game().defeated,
+      onFinish: ({ tier, score }) => {
+        const prev = state.game.minigames.forja.bestTier;
+        commit({ ...state, game: { ...state.game, minigames: recordForja(state.game.minigames, tier, score) } });
+        if (tier > prev) toast(`Nueva runa forjada: ${RUNE_NAMES[tier - 1]}. Ya adorna tu Árbol.`);
+      },
+    });
+  });
   $('#luz-btn')?.addEventListener('click', () => {
     const can = canPlayLuz(state.game.minigames, !!state.active);
     if (!can.ok) return toast(can.reason);

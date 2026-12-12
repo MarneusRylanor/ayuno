@@ -2,7 +2,7 @@
 import * as G from '../core/game.js';
 import * as safety from '../content/safety.js';
 import { HOUR } from '../core/time.js';
-import { LUZ, playsLeft } from '../core/minigames.js';
+import { LUZ, FORJA, RUNE_NAMES, playsLeft } from '../core/minigames.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('es-MX');
@@ -91,6 +91,13 @@ export function viewRealm(state, d, now = Date.now()) {
       <div class="gc-main"><b class="epic">${esc(LUZ.name)}</b>
         <div class="small muted">${fasting ? `${playsLeft(state.game.minigames)} de ${LUZ.perDay} partidas hoy · 60 s` : 'Se juega durante el ayuno'}</div>
         <div class="small muted">Récord ${state.game.minigames.luz.best} · 🍃 ${state.game.minigames.luz.leaves} hojas</div></div>
+      <span class="gc-go">▶</span>
+    </button>
+    <button class="card game-card forja-card" id="forja-btn">
+      <div class="gc-art">ᚱ</div>
+      <div class="gc-main"><b class="epic">${esc(FORJA.name)}</b>
+        <div class="small muted">${fasting ? 'Se enciende en tu ventana de comida' : 'Junta runas iguales · ventana de comida'}</div>
+        <div class="small muted">Mejor runa: ${esc(RUNE_NAMES[state.game.minigames.forja.bestTier - 1] ?? '—')}</div></div>
       <span class="gc-go">▶</span>
     </button>
     <p class="small muted" style="margin:-4px 4px 0">Los minijuegos dan récords y adornos; el daño al jefe sale solo de tus horas y hábitos.</p>
