@@ -3,6 +3,7 @@ import * as G from '../core/game.js';
 import * as safety from '../content/safety.js';
 import { HOUR } from '../core/time.js';
 import { LUZ, FORJA, ASEDIO, RUNE_NAMES, playsLeft } from '../core/minigames.js';
+import { guardianSheet, orderBanner } from './guardian.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('es-MX');
@@ -120,6 +121,7 @@ export function viewRealm(state, d, now = Date.now()) {
 
     <div class="section-title">El Árbol de la Vela</div>
     <div class="card tree-card">
+      ${orderBanner()}
       <div class="tree-art">${tree.icon}</div>
       <div class="epic tree-name">${esc(tree.name)}</div>
       <div class="small muted">${esc(treeProgress)}</div>
@@ -191,7 +193,7 @@ export function classSheet(ctx) {
             const next = G.setClass(game, spec, Date.now());
             await close();
             commit({ ...ctx.state, game: next });
-            toast(`Ahora eres ${G.classInfo(spec).name}.`);
+            guardianSheet(ctx.openSheet, 'classChosen', `${spec}:${G.weekStart(Date.now())}`, { name: G.classInfo(spec).name }, { cta: 'Acepto el juramento' });
           } catch (err) {
             toast(err.message);
           }
@@ -246,12 +248,13 @@ export function readyCheckSheet(ctx, offer) {
         go.addEventListener('click', async () => {
           await close();
           commit({ ...ctx.state, game: G.setRank(ctx.state.game, offer.id), settings: { ...ctx.state.settings, protocolId: protocolForGoal(offer.goal) } });
-          toast(`¡${offer.name}! Tu meta ahora es ${offer.goal} h.`);
+          toast(`Tu meta ahora es ${offer.goal} h.`);
+          guardianSheet(ctx.openSheet, 'rankUp', offer.id, { name: offer.name }, { cta: 'Me levanto' });
         });
         sheet.querySelector('#rc-stay').addEventListener('click', async () => {
           await close();
           commit({ ...ctx.state, game: G.declineRank(ctx.state.game) });
-          toast('Quedarte en este rango también es victoria.');
+          guardianSheet(ctx.openSheet, 'rankStay', 'stay');
         });
       },
     },
@@ -306,6 +309,12 @@ export function updateLiveStrip(state, d, now = Date.now()) {
   const hours = (now - state.active.start) / HOUR;
   if (hours >= G.EXCLUDED_FROM_HOURS) return;
   el.textContent = `+${fmt(G.resourceFor(d.classId, hours))} ${G.classInfo(d.classId).resource}`;
+}
+
+// Boss defeated by this fast, or null.
+export function bossFelledBy(after, fastId) {
+  const hit = after.history.flatMap((h) => h.hits.map((x) => ({ ...x, boss: h.boss }))).find((x) => x.fastId === fastId);
+  return hit && hit.hpAfter <= 0 ? hit.boss : null;
 }
 
 // Battle result block for the end-of-fast celebration.

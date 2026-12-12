@@ -1,5 +1,5 @@
 // Offline-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'fastheim-v9';
+const VERSION = 'fastheim-v10';
 const ASSETS = [
   './',
   'index.html',
@@ -18,6 +18,8 @@ const ASSETS = [
   'js/core/survey.js',
   'js/core/game.js',
   'js/ui/realm.js',
+  'js/ui/guardian.js',
+  'js/core/guardian.js',
   'js/ui/share.js',
   'js/core/cards.js',
   'js/core/minigames.js',

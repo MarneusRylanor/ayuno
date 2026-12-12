@@ -22,6 +22,23 @@ function getApi() {
 
 export const isReady = () => Boolean(getApi()?.client.isSignedIn());
 
+// Where a sign-in link should return: this page, opened on the Reino tab.
+const returnUrl = () => `${location.origin}${location.pathname}`;
+
+// Call once at startup: finishes a magic-link sign-in and cleans the URL. Resolves true if it signed in.
+export async function handleAuthRedirect() {
+  if (!/access_token=/.test(location.hash) && !/error_description=/.test(location.hash)) return false;
+  const hash = location.hash;
+  history.replaceState(null, '', `${location.pathname}${location.search}#realm`);
+  const a = getApi();
+  if (!a || /error_description=/.test(hash)) return false;
+  try {
+    return await a.client.consumeRedirect(hash);
+  } catch {
+    return false;
+  }
+}
+
 function prefs() {
   try {
     return { visibility: 'friends', ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') };
@@ -115,7 +132,7 @@ export function openSocial(ctx, derived) {
       function renderGate() {
         if (ui.step === 'code') {
           show(`<h2>Revisa tu correo</h2>
-            <p class="muted">Enviamos un código de 6 dígitos a <b>${esc(ui.email)}</b>.</p>
+            <p class="muted">Enviamos un correo a <b>${esc(ui.email)}</b>. Si trae un código de 6 dígitos, escríbelo aquí. Si trae un enlace, ábrelo en este mismo dispositivo.</p>
             <label class="field" for="soc-code">Código</label>
             <input class="input" style="width:100%" id="soc-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
             <div class="actions"><button class="btn primary" id="soc-verify">Entrar</button><button class="btn" id="soc-back">Usar otro correo</button></div>`);
@@ -162,7 +179,7 @@ export function openSocial(ctx, derived) {
         send.addEventListener('click', () =>
           run(async () => {
             ui.email = root.querySelector('#soc-email').value.trim();
-            await getApi().client.sendCode(ui.email);
+            await getApi().client.sendCode(ui.email, returnUrl());
             ui.step = 'code';
             renderGate();
           }),

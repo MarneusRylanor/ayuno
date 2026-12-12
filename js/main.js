@@ -16,6 +16,7 @@ import { canPlayLuz, recordLuz, canPlayForja, recordForja, RUNE_NAMES, canPlayAs
 import { playAsedio } from './ui/games/asedio.js';
 import { playForja } from './ui/games/forja.js';
 import * as social from './ui/social-ui.js';
+import { guardianBlock, guardianSheet } from './ui/guardian.js';
 
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet-root');
@@ -609,6 +610,13 @@ function endSheet() {
   );
 }
 
+// El Alto Consejo bears witness: boss felled > guard completed > early retreat.
+function councilVerdict(fast, ok, gAfter) {
+  const boss = gAfter ? realm.bossFelledBy(gAfter, fast.id) : null;
+  if (boss) return guardianBlock('bossDown', fast.id, { name: boss.name.split(',')[0] });
+  return guardianBlock(ok ? 'fastDone' : 'fastShort', fast.id);
+}
+
 function celebrate(fast, badgesBefore, gBefore = null) {
   const gAfter = gBefore ? game() : null;
   const h = fastHours(fast);
@@ -622,6 +630,7 @@ function celebrate(fast, badgesBefore, gBefore = null) {
       <h2>${ok ? '¡Ayuno completado!' : 'Ayuno registrado'}</h2>
       <div class="big-num">${esc(formatHoursShort(h))}</div>
       <p class="muted">${ok ? `Racha: ${streak} ${streak === 1 ? 'día' : 'días'} 🔥` : 'Cada hora cuenta. Retirada a tiempo: el Fuego del Campamento te espera.'}</p>
+      ${councilVerdict(fast, ok, gAfter)}
       ${gAfter ? realm.battleResult(gBefore, gAfter, fast.id) : ''}
       ${social.publishBlock(fast, gAfter?.scores.get(fast.id)?.damage ?? 0)}
       ${newBadges.map((b) => `<div class="chip" style="margin:4px">${b.icon} Nueva insignia: ${esc(b.title)}</div>`).join('')}
@@ -726,9 +735,11 @@ function startSurvey(dismissable) {
     initial: state.profile ?? {},
     dismissable,
     onDone(profile, result) {
+      const first = !state.profile;
       commit(store.saveProfile(state, profile, { protocolId: state.active ? null : result.protocolId }));
       if (result.protocolId) toast(`Plan guardado: empieza con ${resolveProtocol(result.protocolId).name}.`);
       location.hash = 'timer';
+      if (first) guardianSheet(openSheet, 'welcome', 'welcome', {}, { cta: 'Enciendo mi Vela' });
     },
   });
 }
@@ -856,6 +867,7 @@ function bind() {
   $('#rest-btn')?.addEventListener('click', () => {
     commit({ ...state, game: rest(state.game) });
     toast('Bendición del Árbol: +5 % en tu próximo ayuno.');
+    guardianSheet(openSheet, 'rest', Date.now());
   });
   app.querySelectorAll('[data-habit]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -918,6 +930,12 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) tick();
 });
 
+// Magic-link return from the social sign-in: clean the URL first, then open the Consejo.
+social.handleAuthRedirect().then((ok) => {
+  if (!ok) return;
+  toast('Sesión iniciada en el Consejo de la Vela.');
+  social.openSocial(ctx(), game());
+});
 if (state.active) goalNotified = Date.now() - state.active.start >= state.active.targetHours * HOUR;
 render();
 clearInterval(tickTimer);

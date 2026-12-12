@@ -83,7 +83,29 @@ export function createClient({ url, anonKey, fetchFn = globalThis.fetch?.bind(gl
     isSignedIn: () => Boolean(session),
 
     // Auth: a 6-digit code by email (works inside an installed PWA, unlike a magic link).
-    sendCode: (email) => call('/auth/v1/otp', { method: 'POST', auth: false, body: { email: String(email).trim(), create_user: true } }),
+    // Sends a sign-in email. With a custom template it carries a 6-digit code; with the default one, a link
+    // that comes back to `redirectTo` with the session in the URL hash (see consumeRedirect).
+    sendCode: (email, redirectTo) =>
+      call(`/auth/v1/otp${redirectTo ? `?redirect_to=${encodeURIComponent(redirectTo)}` : ''}`, {
+        method: 'POST',
+        auth: false,
+        body: { email: String(email).trim(), create_user: true },
+      }),
+    // Reads a session from a magic-link return (#access_token=…&refresh_token=…). Returns true if signed in.
+    async consumeRedirect(hash) {
+      const p = new URLSearchParams(String(hash ?? '').replace(/^#/, ''));
+      const access = p.get('access_token');
+      const refresh = p.get('refresh_token');
+      if (!access || !refresh) return false;
+      writeSession({ access_token: access, refresh_token: refresh, expires_in: Number(p.get('expires_in')) || 3600, user: null });
+      try {
+        const user = await call('/auth/v1/user');
+        if (user?.id) writeSession({ ...session, user: { id: user.id, email: user.email } });
+      } catch {
+        /* keep tokens; the next call refreshes or signs out */
+      }
+      return Boolean(session?.user?.id);
+    },
     async verifyCode(email, code) {
       const s = await call('/auth/v1/verify', {
         method: 'POST',
