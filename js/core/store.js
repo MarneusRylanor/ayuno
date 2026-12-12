@@ -98,7 +98,7 @@ export function save(storage, state) {
 }
 
 export function exportJson(state) {
-  return JSON.stringify({ ...state, exportedAt: Date.now(), app: 'ayuno-pwa' }, null, 2);
+  return JSON.stringify({ ...state, exportedAt: Date.now(), app: 'fastheim' }, null, 2);
 }
 
 export function importJson(text) {

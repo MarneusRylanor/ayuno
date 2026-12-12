@@ -1,6 +1,6 @@
 {
-  "name": "Ayuno",
-  "short_name": "Ayuno",
+  "name": "Fastheim",
+  "short_name": "Fastheim",
   "description": "Temporizador de ayuno intermitente con etapas basadas en evidencia.",
   "lang": "es-MX",
   "start_url": "./",

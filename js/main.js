@@ -11,6 +11,8 @@ import { GOALS, EXPERIENCE, evaluate } from './core/survey.js';
 import { deriveGame, toggleHabit, rest, skipRetiredBoss } from './core/game.js';
 import * as realm from './ui/realm.js';
 import { shareSheet } from './ui/share.js';
+import { playLuz } from './ui/games/luz.js';
+import { canPlayLuz, recordLuz } from './core/minigames.js';
 
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet-root');
@@ -786,6 +788,25 @@ function bind() {
   $('#stop-btn')?.addEventListener('click', () => realm.stopSheet(ctx(), () => endSheet()));
   $('#class-btn')?.addEventListener('click', () => realm.classSheet(ctx()));
   $('#share-btn')?.addEventListener('click', () => shareSheet(ctx(), game()));
+  $('#luz-btn')?.addEventListener('click', () => {
+    const can = canPlayLuz(state.game.minigames, !!state.active);
+    if (!can.ok) return toast(can.reason);
+    clearInterval(tickTimer);
+    playLuz({
+      onStop: () => {
+        tickTimer = setInterval(tick, 1000);
+        realm.stopSheet(ctx(), () => endSheet());
+      },
+      onFinish: (score) => {
+        tickTimer = setInterval(tick, 1000);
+        const res = recordLuz(state.game.minigames, score);
+        commit({ ...state, game: { ...state.game, minigames: res.mg } });
+        openSheet(`<div class="celebrate"><div class="medal">✨</div><h2 class="epic">${res.record ? '¡Nuevo récord!' : 'Luz Errante'}</h2>
+          <div class="big-num">${score}</div><p class="muted">${res.leaves ? `+${res.leaves} ${res.leaves === 1 ? 'hoja' : 'hojas'} para tu Árbol 🍃` : 'Sigue practicando: 100 puntos dan una hoja.'}</p>
+          <div class="actions"><button class="cta start" data-close>Listo</button></div></div>`);
+      },
+    });
+  });
   $('#rank-btn')?.addEventListener('click', () => realm.rankSheet(ctx()));
   $('#rank-offer')?.addEventListener('click', () => realm.readyCheckSheet(ctx(), game().rankOffer));
   $('#skip-boss')?.addEventListener('click', () => commit({ ...state, game: skipRetiredBoss(state.game) }));
@@ -802,7 +823,7 @@ function bind() {
   );
   $('#export-btn')?.addEventListener('click', () => {
     const d = new Date();
-    download(`ayuno-respaldo-${d.toISOString().slice(0, 10)}.json`, store.exportJson(state));
+    download(`fastheim-respaldo-${d.toISOString().slice(0, 10)}.json`, store.exportJson(state));
   });
   $('#import-input')?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];

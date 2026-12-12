@@ -2,6 +2,7 @@
 import * as G from '../core/game.js';
 import * as safety from '../content/safety.js';
 import { HOUR } from '../core/time.js';
+import { LUZ, playsLeft } from '../core/minigames.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('es-MX');
@@ -57,7 +58,7 @@ export function viewRealm(state, d, now = Date.now()) {
         <div class="hero-power"><div class="n">${d.power.toLocaleString('es-MX')}</div><div class="l">Poder</div></div>
       </div>
       <div class="row" style="margin-top:12px">
-        <button class="btn" id="class-btn" style="flex:1">Cambiar clase</button>
+        <button class="btn" id="class-btn" style="flex:1">Clase</button>
         <button class="btn" id="rank-btn" style="flex:1">Rango</button>
         <button class="btn" id="share-btn" aria-label="Compartir">📤</button>
       </div>
@@ -83,6 +84,16 @@ export function viewRealm(state, d, now = Date.now()) {
       }</p>
       ${returned && !w.won && !w.hits.length ? '<button class="btn block" id="skip-boss">Pasar al siguiente jefe</button>' : ''}
     </div>
+
+    <div class="section-title">Minijuegos</div>
+    <button class="card game-card" id="luz-btn">
+      <div class="gc-art">✨</div>
+      <div class="gc-main"><b class="epic">${esc(LUZ.name)}</b>
+        <div class="small muted">${fasting ? `${playsLeft(state.game.minigames)} de ${LUZ.perDay} partidas hoy · 60 s` : 'Se juega durante el ayuno'}</div>
+        <div class="small muted">Récord ${state.game.minigames.luz.best} · 🍃 ${state.game.minigames.luz.leaves} hojas</div></div>
+      <span class="gc-go">▶</span>
+    </button>
+    <p class="small muted" style="margin:-4px 4px 0">Los minijuegos dan récords y adornos; el daño al jefe sale solo de tus horas y hábitos.</p>
 
     <div class="section-title">Hábitos de hoy</div>
     <div class="card">

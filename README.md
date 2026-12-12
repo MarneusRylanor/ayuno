@@ -1,4 +1,4 @@
-# Ayuno
+# Fastheim
 
 Temporizador de ayuno intermitente (PWA). La app informa; no diagnostica ni receta.
 

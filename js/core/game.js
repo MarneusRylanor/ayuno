@@ -11,6 +11,7 @@
 // Game numbers are game balance, not health claims.
 
 import { HOUR, dayKey } from './time.js';
+import { emptyMinigames, normalizeMinigames } from './minigames.js';
 
 export const CAP_HOURS = 16;
 export const EXCLUDED_FROM_HOURS = 48;
@@ -239,6 +240,7 @@ export function newGame(now, { classId = 'brasas', rankId = 'aprendiz' } = {}) {
     blessings: [], // timestamps of rests at the Tree
     rankOfferDeclinedWeek: null,
     bossChoice: {}, // { [weekStart]: 'next' } when the user skips a retired boss
+    minigames: emptyMinigames(),
   };
 }
 
@@ -253,6 +255,7 @@ export function normalizeGame(raw) {
     blessings: Array.isArray(raw.blessings) ? raw.blessings.filter(Number.isFinite).sort((a, b) => a - b) : [],
     rankOfferDeclinedWeek: Number.isFinite(raw.rankOfferDeclinedWeek) ? raw.rankOfferDeclinedWeek : null,
     bossChoice: raw.bossChoice && typeof raw.bossChoice === 'object' ? { ...raw.bossChoice } : {},
+    minigames: normalizeMinigames(raw.minigames),
   };
   if (raw.habits && typeof raw.habits === 'object') {
     for (const [k, v] of Object.entries(raw.habits)) {

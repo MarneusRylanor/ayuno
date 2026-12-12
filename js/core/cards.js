@@ -9,7 +9,7 @@ import * as G from './game.js';
 import { isCompleted } from './stats.js';
 import { dayKey } from './time.js';
 
-export const APP_NAME = 'Ayuno · Tierras de la Vela';
+export const APP_NAME = 'Fastheim';
 export const INVITE_URL = 'marneusrylanor.github.io/ayuno';
 
 export const CAPTIONS = [

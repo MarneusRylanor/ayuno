@@ -1,5 +1,5 @@
 // Offline-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'ayuno-v4';
+const VERSION = 'fastheim-v6';
 const ASSETS = [
   './',
   'index.html',
@@ -20,6 +20,8 @@ const ASSETS = [
   'js/ui/realm.js',
   'js/ui/share.js',
   'js/core/cards.js',
+  'js/core/minigames.js',
+  'js/ui/games/luz.js',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
