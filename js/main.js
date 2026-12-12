@@ -8,12 +8,15 @@ import { BREAKS, BREAKS_MYTH, BREAK_FAST_TIPS, MOTIVATION } from './content/guid
 import { launchConfetti } from './ui/confetti.js';
 import { runSurvey } from './ui/survey-ui.js';
 import { GOALS, EXPERIENCE, evaluate } from './core/survey.js';
+import { deriveGame, toggleHabit, rest, skipRetiredBoss } from './core/game.js';
+import * as realm from './ui/realm.js';
 
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet-root');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let state = store.load(localStorage);
+if (state.profile && !state.game) state = store.ensureGame(state);
 let tab = readTab();
 let tickTimer = null;
 let lastPhaseId = null;
@@ -49,7 +52,16 @@ function toast(msg) {
 
 function readTab() {
   const t = location.hash.replace('#', '');
-  return ['timer', 'phases', 'progress', 'guide'].includes(t) ? t : 'timer';
+  return ['timer', 'realm', 'phases', 'progress', 'guide'].includes(t) ? t : 'timer';
+}
+
+function game() {
+  if (!state.game) return null;
+  return deriveGame(state.game, state.fasts, Date.now());
+}
+
+function ctx() {
+  return { state, openSheet, commit, toast };
 }
 
 function selectedProtocol() {
@@ -144,6 +156,7 @@ function viewTimer() {
   const target = a ? a.targetHours : proto.fastHours;
   const streak = currentStreak(state.fasts);
   const now = Date.now();
+  const gd = a ? game() : null;
   const elapsedH = a ? (now - a.start) / HOUR : 0;
   const phase = phaseAt(elapsedH);
   setPhaseColor(a ? phase : PHASES[0]);
@@ -162,7 +175,7 @@ function viewTimer() {
         <h1>${a ? 'Ayunando' : 'Hoy'}</h1>
         <div class="sub">${esc(cap(formatDay(now)))}</div>
       </div>
-      <span class="chip" aria-label="Racha actual"><span class="flame">🔥</span>${streak} ${streak === 1 ? 'día' : 'días'}</span>
+      ${a ? '<button class="chip stop-chip" id="stop-btn">✋ Detente</button>' : `<span class="chip" aria-label="Racha"><span class="flame">🔥</span>${streak} ${streak === 1 ? 'día' : 'días'}</span>`}
     </header>
 
     <div class="ring-wrap">
@@ -182,6 +195,7 @@ function viewTimer() {
         <div class="time-box"><div class="k">Meta · ${esc(formatHoursShort(target))}</div><div class="v">${esc(clockWithDay(a.start + target * HOUR, now))}</div></div>
       </div>
       ${needsMedicalWarning(target) ? `<div class="medical-banner">⚕️<div>${esc(safety.MEDICAL_WARNING)}</div></div>` : ''}
+      ${gd ? realm.liveStrip(state, gd, now) : ''}
       <button class="cta end glass" id="end-btn">Terminar ayuno</button>`
         : `<div class="protocols" role="listbox" aria-label="Protocolos">${protoChips}
           <button class="proto ${isCustom ? 'sel' : ''}" data-proto="custom"><b>${isCustom ? esc(proto.name) : '＋'}</b><span>Personalizado</span></button></div>
@@ -402,6 +416,14 @@ function viewGuide() {
   </section>`;
 }
 
+function viewRealmTab() {
+  if (!state.game) {
+    return `<section class="view"><header class="topbar"><div><h1 class="epic">Reino</h1></div></header>
+      <div class="card"><p>Completa la encuesta para crear a tu Velador.</p><button class="cta start" id="survey-btn">Crear personaje</button></div></section>`;
+  }
+  return realm.viewRealm(state, game());
+}
+
 // ---------- render ----------
 function render() {
   tab = readTab();
@@ -410,7 +432,7 @@ function render() {
     b.classList.toggle('active', on);
     b.setAttribute('aria-current', on ? 'page' : 'false');
   });
-  app.innerHTML = { timer: viewTimer, phases: viewPhases, progress: viewProgress, guide: viewGuide }[tab]();
+  app.innerHTML = { timer: viewTimer, realm: viewRealmTab, phases: viewPhases, progress: viewProgress, guide: viewGuide }[tab]();
   if (tab !== 'timer' && !state.active) setPhaseColor(PHASES[0]);
   bind();
   tick();
@@ -447,10 +469,11 @@ function tick() {
   }
   if (tab !== 'timer') return;
   updateRing(p.ratio);
+  if (state.game && Math.floor(now / 1000) % 15 === 0) realm.updateLiveStrip(state, game(), now);
   const timeEl = document.getElementById('ring-time');
   if (timeEl) timeEl.textContent = formatDuration(p.elapsedMs);
   const sub = document.getElementById('ring-sub');
-  if (sub) sub.textContent = p.done ? `Meta superada · +${formatDuration(p.elapsedMs - a.targetHours * HOUR)}` : `Faltan ${formatDuration(p.remainingMs)}`;
+  if (sub) sub.textContent = p.done ? `Meta +${formatDuration(p.elapsedMs - a.targetHours * HOUR).slice(0, 5)}` : `Faltan ${formatDuration(p.remainingMs)}`;
   const pct = document.getElementById('ring-pct');
   if (pct) pct.textContent = `${Math.floor(p.ratio * 100)} %`;
   const next = PHASES[PHASES.indexOf(phase) + 1];
@@ -568,17 +591,19 @@ function endSheet() {
           let end = fromLocalInputValue(input.value) ?? Date.now();
           end = Math.min(Math.max(end, a.start), Date.now());
           const before = earnedBadges(state.fasts, state.weights).filter((b) => b.earned).map((b) => b.id);
+          const gBefore = game();
           const { state: next, fast } = store.endFast(state, end);
           await close();
           commit(next);
-          celebrate(fast, before);
+          celebrate(fast, before, gBefore);
         });
       },
     },
   );
 }
 
-function celebrate(fast, badgesBefore) {
+function celebrate(fast, badgesBefore, gBefore = null) {
+  const gAfter = gBefore ? game() : null;
   const h = fastHours(fast);
   const ok = isCompleted(fast);
   const newBadges = earnedBadges(state.fasts, state.weights).filter((b) => b.earned && !badgesBefore.includes(b.id));
@@ -589,11 +614,13 @@ function celebrate(fast, badgesBefore) {
       <div class="medal">${ok ? (shown ? shown.icon : '✨') : '🌙'}</div>
       <h2>${ok ? '¡Ayuno completado!' : 'Ayuno registrado'}</h2>
       <div class="big-num">${esc(formatHoursShort(h))}</div>
-      <p class="muted">${ok ? `Racha: ${streak} ${streak === 1 ? 'día' : 'días'} 🔥` : 'Cada intento suma. Mañana es otra oportunidad.'}</p>
+      <p class="muted">${ok ? `Racha: ${streak} ${streak === 1 ? 'día' : 'días'} 🔥` : 'Cada hora cuenta. Retirada a tiempo: el Fuego del Campamento te espera.'}</p>
+      ${gAfter ? realm.battleResult(gBefore, gAfter, fast.id) : ''}
       ${newBadges.map((b) => `<div class="chip" style="margin:4px">${b.icon} Nueva insignia: ${esc(b.title)}</div>`).join('')}
       <div class="card" style="text-align:left;margin-top:16px"><h2>Al romper el ayuno</h2><p style="margin:0">${esc(h >= 24 ? BREAK_FAST_TIPS.long : BREAK_FAST_TIPS.daily)}</p></div>
       <div class="actions"><button class="cta start" data-close>Listo</button></div>
     </div>`,
+    { onMount: (sheet) => realm.animateHp(sheet) },
   );
   if (ok && !reduceMotion) launchConfetti(document.getElementById('confetti'), 160);
 }
@@ -746,7 +773,23 @@ function bind() {
     }
   });
   $('#weights-btn')?.addEventListener('click', weightsSheet);
-  $('#survey-btn')?.addEventListener('click', () => startSurvey(true));
+  $('#survey-btn')?.addEventListener('click', () => startSurvey(!!state.profile));
+  $('#stop-btn')?.addEventListener('click', () => realm.stopSheet(ctx(), () => endSheet()));
+  $('#class-btn')?.addEventListener('click', () => realm.classSheet(ctx()));
+  $('#rank-btn')?.addEventListener('click', () => realm.rankSheet(ctx()));
+  $('#rank-offer')?.addEventListener('click', () => realm.readyCheckSheet(ctx(), game().rankOffer));
+  $('#skip-boss')?.addEventListener('click', () => commit({ ...state, game: skipRetiredBoss(state.game) }));
+  $('#rest-btn')?.addEventListener('click', () => {
+    commit({ ...state, game: rest(state.game) });
+    toast('Bendición del Árbol: +5 % en tu próximo ayuno.');
+  });
+  app.querySelectorAll('[data-habit]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const y = window.scrollY;
+      commit({ ...state, game: toggleHabit(state.game, b.dataset.habit) });
+      window.scrollTo({ top: y });
+    }),
+  );
   $('#export-btn')?.addEventListener('click', () => {
     const d = new Date();
     download(`ayuno-respaldo-${d.toISOString().slice(0, 10)}.json`, store.exportJson(state));

@@ -1,4 +1,5 @@
 import { cleanProfile } from './survey.js';
+import { normalizeGame, newGame, rankFromProtocol } from './game.js';
 
 // Local-only persistence. Schema is versioned so a native iOS app can import the same JSON export.
 //
@@ -9,6 +10,7 @@ import { cleanProfile } from './survey.js';
 //   active: null | { start, targetHours, protocolId },
 //   fasts: [{ id, start, end, targetHours, protocolId, note }],
 //   weights: [{ id, at, kg }],
+//   game: null | see core/game.js newGame(),
 //   profile: null | { age, sex, heightCm, weightKg, goal, experience, flags, heroClass, completedAt }
 // }
 // All times are epoch milliseconds.
@@ -24,6 +26,7 @@ export function emptyState() {
     fasts: [],
     weights: [],
     profile: null,
+    game: null,
   };
 }
 
@@ -77,6 +80,7 @@ export function normalize(raw) {
     .filter(Boolean)
     .sort((x, y) => x.at - y.at);
   base.profile = cleanProfile(raw.profile);
+  base.game = normalizeGame(raw.game);
   return base;
 }
 
@@ -162,5 +166,11 @@ export function saveProfile(state, profile, { protocolId, now = Date.now() } = {
     settings: { ...state.settings, safetyAcceptedAt: now, ...(protocolId ? { protocolId } : {}) },
   };
   if (!next.weights.length) next = addWeight(next, clean.weightKg, now);
+  if (!next.game) next = { ...next, game: newGame(now, { classId: clean.heroClass ?? 'brasas', rankId: rankFromProtocol(protocolId) }) };
   return next;
+}
+
+export function ensureGame(state, now = Date.now()) {
+  if (state.game) return state;
+  return { ...state, game: newGame(now, { classId: state.profile?.heroClass ?? 'brasas', rankId: rankFromProtocol(state.settings.protocolId) }) };
 }
