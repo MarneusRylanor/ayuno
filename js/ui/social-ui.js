@@ -7,6 +7,7 @@ import * as R from '../social/rules.js';
 import * as G from '../core/game.js';
 import * as safety from '../content/safety.js';
 import { hpBar } from './realm.js';
+import { mountCaptcha } from './captcha.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => (Math.round(Number(n) * 10) / 10).toLocaleString('es-MX');
@@ -190,14 +191,16 @@ export function openSocial(ctx, derived) {
             <input class="input" style="width:100%" id="soc-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="tu@correo.com" value="${esc(ui.email)}">
             <div class="small soc-suggest" id="soc-suggest" aria-live="polite"></div>
             <p class="small muted" style="margin:6px 0 0">Te mandamos un código de 6 dígitos. Sin contraseñas.</p>
+            <div id="soc-captcha" style="margin-top:10px"></div>
             <div class="actions"><button class="btn primary" type="submit" id="soc-send" disabled>Enviar código</button><button class="btn" type="button" data-close>Ahora no</button></div>
           </form>`);
         const send = root.querySelector('#soc-send');
         const emailEl = root.querySelector('#soc-email');
         const suggestEl = root.querySelector('#soc-suggest');
         const accepted = () => returning || (root.querySelector('#soc-adult').checked && root.querySelector('#soc-ack').checked);
+        const captcha = mountCaptcha(root.querySelector('#soc-captcha'), config.TURNSTILE_SITE_KEY, () => upd());
         const upd = () => {
-          send.disabled = !(accepted() && R.looksLikeEmail(emailEl.value));
+          send.disabled = !(accepted() && R.looksLikeEmail(emailEl.value) && (!captcha.enabled || captcha.token()));
           const sug = R.suggestEmail(emailEl.value);
           suggestEl.innerHTML = sug ? `¿Quisiste decir <button type="button" class="link" id="soc-sug">${esc(sug)}</button>?` : '';
           suggestEl.querySelector('#soc-sug')?.addEventListener('click', () => {
@@ -216,10 +219,11 @@ export function openSocial(ctx, derived) {
             send.disabled = true;
             send.textContent = 'Enviando…';
             try {
-              await getApi().client.sendCode(ui.email, returnUrl());
+              await getApi().client.sendCode(ui.email, returnUrl(), captcha.token());
             } finally {
               send.textContent = 'Enviar código';
               send.disabled = false;
+              captcha.reset();
             }
             savePrefs({ gateAccepted: true, lastEmail: ui.email });
             ui.sentAt = Date.now();
@@ -240,15 +244,17 @@ export function openSocial(ctx, derived) {
             <input class="input soc-otp" id="soc-code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" placeholder="••••••" autofocus>
             <div class="actions"><button class="btn primary" type="submit" id="soc-verify" disabled>Entrar</button></div>
           </form>
+          <div id="soc-captcha" style="margin:10px 0"></div>
           <button class="btn block" id="soc-resend" disabled></button>
           <p class="small muted">¿Te llegó un enlace en lugar de código? Ábrelo en este mismo dispositivo.</p>`);
         const code = root.querySelector('#soc-code');
         const verify = root.querySelector('#soc-verify');
         const resend = root.querySelector('#soc-resend');
+        const captcha = mountCaptcha(root.querySelector('#soc-captcha'), config.TURNSTILE_SITE_KEY, () => tick());
         const tick = () => {
           if (!resend.isConnected) return clearInterval(timer);
           const wait = R.resendWait(ui.sentAt);
-          resend.disabled = wait > 0;
+          resend.disabled = wait > 0 || (captcha.enabled && !captcha.token());
           resend.textContent = wait > 0 ? `Enviar de nuevo en ${wait} s` : 'Enviar de nuevo';
           return undefined;
         };
@@ -286,10 +292,11 @@ export function openSocial(ctx, derived) {
             resend.disabled = true;
             resend.textContent = 'Enviando…';
             try {
-              await getApi().client.sendCode(ui.email, returnUrl());
+              await getApi().client.sendCode(ui.email, returnUrl(), captcha.token());
               ui.sentAt = Date.now();
               ctx.toast('Código nuevo enviado. Usa el del último correo.');
             } finally {
+              captcha.reset();
               tick();
             }
           }),

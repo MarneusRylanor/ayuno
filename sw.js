@@ -1,5 +1,5 @@
 // Offline-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'fastheim-v26';
+const VERSION = 'fastheim-v28';
 const ASSETS = [
   './',
   'index.html',
@@ -50,6 +50,7 @@ const ASSETS = [
   'js/social/rules.js',
   'js/social/client.js',
   'js/ui/social-ui.js',
+  'js/ui/captcha.js',
   'js/core/entitlements.js',
   'js/ui/paywall.js',
   'icons/icon.svg',

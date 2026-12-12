@@ -6,4 +6,4 @@ Generado con Google Gemini (Nano Banana 3, cuenta del usuario), 12 dic 2026. Mis
 - Originales a 1024 px: `Fasting/lore/arte-jefes/<id>-gemini.jpg`.
 - Para añadir uno: poner el archivo aquí y su id en `ART` de `docs/js/core/seasons.js`.
 
-Hechos: los 5 jefes de temporada (badajo, hueco, mordain, yunque, corazon). Faltan 17.
+Hechos: 18 de 22. Faltan nave, faro, marea y ulmvard (límite diario de Gemini). Los 10 jefes por acto (modo actual) también usan este arte.

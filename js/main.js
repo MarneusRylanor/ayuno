@@ -713,6 +713,8 @@ function celebrate(fast, badgesBefore, gBefore = null) {
         if (battle) {
           motion.impact(battle, { delay: 380 });
           setTimeout(() => riveFire(heroKey(), battle.classList.contains('won') ? 'victory' : 'hit'), 380);
+          const bossKey = battle.querySelector('.bb-icon')?.dataset.rive;
+          if (bossKey) setTimeout(() => riveFire(bossKey, battle.classList.contains('won') ? 'victory' : 'hit'), 380);
           if (battle.classList.contains('won')) setTimeout(() => motion.sparks(battle.querySelector('.bb-icon'), { count: 30 }), 700);
         } else if (ok) riveFire(heroKey(), 'victory');
         riveSet(heroKey(), 'fasting', false);

@@ -357,7 +357,7 @@ export function battleResult(before, after, fastId) {
   const from = hit.hpAfter + hit.damage;
   const won = hit.hpAfter <= 0;
   return `<div class="card battle ${won ? 'won' : ''}">
-    <div class="battle-boss"><span class="bb-icon ${won ? 'down' : 'hit'}">${hit.week.boss.icon}</span><span class="dmg">−${fmt(hit.damage)}</span></div>
+    <div class="battle-boss ${hit.week.boss.img ? 'has-portrait' : ''}"><span class="bb-icon ${won ? 'down' : 'hit'} ${hit.week.boss.img ? 'portrait' : ''}" data-rive="boss-${esc(hit.week.boss.id)}">${hit.week.boss.img ? `<img src="${esc(hit.week.boss.img)}" alt="">` : hit.week.boss.icon}</span><span class="dmg">−${fmt(hit.damage)}</span></div>
     <div class="epic" style="font-size:17px;margin:4px 0 8px">${esc(hit.week.boss.name)}</div>
     ${hpBar(hit.hpAfter, hit.week.maxHp, { from })}
     <div class="small muted" style="margin-top:8px">+${s.xp} XP · +${fmt(s.power)} Poder${s.habitMult ? ` · hábitos +${Math.round(s.habitMult * 100)} %` : ''}${s.blessed ? ' · Bendición +5 %' : ''}${hit.weakness ? ` · ${esc(WEAKNESSES[hit.weakness].name)} +10 %` : ''}</div>

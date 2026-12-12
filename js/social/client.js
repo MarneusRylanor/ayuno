@@ -96,12 +96,12 @@ export function createClient({ url, anonKey, fetchFn = globalThis.fetch?.bind(gl
     // Auth: a 6-digit code by email (works inside an installed PWA, unlike a magic link).
     // Sends a sign-in email. With a custom template it carries a 6-digit code; with the default one, a link
     // that comes back to `redirectTo` with the session in the URL hash (see consumeRedirect).
-    async sendCode(email, redirectTo) {
+    async sendCode(email, redirectTo, captchaToken = null) {
       const address = String(email).trim();
       const res = await call(`/auth/v1/otp${redirectTo ? `?redirect_to=${encodeURIComponent(redirectTo)}` : ''}`, {
         method: 'POST',
         auth: false,
-        body: { email: address, create_user: true },
+        body: { email: address, create_user: true, ...(captchaToken ? { gotrue_meta_security: { captcha_token: captchaToken } } : {}) },
       });
       storage?.setItem(PENDING_KEY, JSON.stringify({ email: address.toLowerCase(), at: now() }));
       return res;

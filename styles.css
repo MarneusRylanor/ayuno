@@ -670,3 +670,20 @@ html[data-vt-dir="back"]::view-transition-new(root) { animation-name: vtInLeft; 
 .soc-suggest { min-height: 18px; margin-top: 6px; }
 .soc-email-sent { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 18px; margin: 2px 0 8px; word-break: break-all; }
 .soc-otp { width: 100%; font-size: 30px; letter-spacing: 10px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* Boss portraits in the battle result: hit flash and fall. */
+.battle-boss.has-portrait { height: 120px; }
+.bb-icon.portrait img { width: 112px; height: 112px; object-fit: contain; display: block; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.6)); }
+.bb-icon.portrait.hit { animation: portraitHit 700ms 300ms var(--ease) both; }
+.bb-icon.portrait.down { animation: portraitDown 1300ms 300ms var(--ease) both; }
+@keyframes portraitHit {
+  15% { transform: translateX(-12px) rotate(-6deg) scale(1.04); filter: brightness(1.8) drop-shadow(0 0 16px rgba(255, 92, 122, 0.9)); }
+  40% { transform: translateX(9px) rotate(4deg); filter: brightness(1.2) drop-shadow(0 0 8px rgba(255, 92, 122, 0.5)); }
+  100% { transform: none; filter: none; }
+}
+@keyframes portraitDown {
+  20% { transform: scale(1.1); filter: brightness(2.2) drop-shadow(0 0 22px rgba(255, 181, 71, 0.9)); }
+  60% { transform: translateY(8px) rotate(-6deg) scale(0.96); filter: brightness(0.9) grayscale(0.6); opacity: 0.85; }
+  100% { transform: translateY(22px) rotate(-10deg) scale(0.9); filter: grayscale(1) blur(1px) brightness(0.8); opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) { .bb-icon.portrait.hit, .bb-icon.portrait.down { animation: none !important; } }

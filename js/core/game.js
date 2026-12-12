@@ -12,7 +12,7 @@
 
 import { HOUR, dayKey } from './time.js';
 import { emptyMinigames, normalizeMinigames } from './minigames.js';
-import { SEASON_CONFIG, WEAKNESS_BONUS, seasonWeek } from './seasons.js';
+import { SEASON_CONFIG, WEAKNESS_BONUS, seasonWeek, bossImg } from './seasons.js';
 
 export const CAP_HOURS = 16;
 export const EXCLUDED_FROM_HOURS = 48;
@@ -175,6 +175,8 @@ export const ACTS = [
     ],
   },
 ];
+// Portrait art shared with the launch calendar (docs/img/bosses).
+for (const act of ACTS) for (const b of act.bosses) if (bossImg(b.id)) b.img = bossImg(b.id);
 export const FIRST_BOSS_DISCOUNT = 0.2;
 
 // Max HP: N fasts of the rank goal with the given class (base resource, no bonuses).

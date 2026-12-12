@@ -113,8 +113,12 @@ export const SEASONS = [
 ];
 
 // Art (docs/img/bosses/README.md). Bosses without art show their emoji.
-const ART = new Set(['badajo', 'hueco', 'mordain', 'yunque', 'corazon']);
-for (const s of SEASONS) for (const b of s.bosses) if (ART.has(b.id)) b.img = `img/bosses/${b.id}-512.webp`;
+const ART = new Set([
+  'grumbo', 'polilla', 'bruma', 'badajo', 'ortiga', 'golem', 'varkha', 'tizne', 'hueco', 'sirvaeth', 'heraldo', 'ilvara', 'mordain',
+  'hollin', 'raiz', 'gemelos', 'yunque', 'corazon',
+]);
+export const bossImg = (id) => (ART.has(id) ? `img/bosses/${id}-512.webp` : null);
+for (const s of SEASONS) for (const b of s.bosses) if (ART.has(b.id)) b.img = bossImg(b.id);
 
 export const CALENDAR = SEASONS.flatMap((s, si) => s.bosses.map((boss, bi) => ({ season: si, seasonId: s.id, boss, final: !!boss.final, indexInSeason: bi })));
 export const CALENDAR_WEEKS = CALENDAR.length; // 22

@@ -96,6 +96,7 @@ export const MESSAGES = {
   codigo_invalido: 'Código incorrecto o vencido. Usa el del último correo o pide uno nuevo.',
   espera_reenvio: 'Espera un momento antes de pedir otro código.',
   limite_correos: 'Se enviaron muchos correos seguidos. Intenta de nuevo en un rato.',
+  captcha: 'No pudimos comprobar que eres una persona. Inténtalo de nuevo.',
   correo_invalido: 'Revisa tu correo: parece que está mal escrito.',
   bloqueo_propio: 'No puedes bloquear tu propia cuenta.',
   handle_tomado: 'Ese nombre de usuario ya está en uso.',
@@ -116,6 +117,7 @@ export function toSocialError(status, body) {
   const msg = String(body?.message ?? body?.msg ?? body?.error_description ?? body?.error ?? '');
   if (MESSAGES[msg]) return new SocialError(msg);
   const code = String(body?.error_code ?? '');
+  if (code === 'captcha_failed' || /captcha/i.test(msg)) return new SocialError('captcha', msg);
   if (code === 'otp_expired' || (/token has expired|invalid/i.test(msg) && /token|otp/i.test(msg))) return new SocialError('codigo_invalido', msg);
   if (code === 'over_email_send_rate_limit' || status === 429) {
     return /after \d+ seconds?/i.test(msg) ? new SocialError('espera_reenvio', msg) : new SocialError('limite_correos', msg);
