@@ -1,5 +1,5 @@
 // Offline-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'fastheim-v25';
+const VERSION = 'fastheim-v26';
 const ASSETS = [
   './',
   'index.html',
@@ -79,8 +79,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put('index.html', copy));
+          if (res.ok && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put('index.html', copy));
+          }
           return res;
         })
         .catch(() => caches.match('index.html')),
@@ -92,8 +94,11 @@ self.addEventListener('fetch', (event) => {
       (hit) =>
         hit ||
         fetch(req).then((res) => {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put(req, copy));
+          // Only keep good, same-origin answers: an error page must never be served later as an asset.
+          if (res.ok && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(req, copy));
+          }
           return res;
         }),
     ),

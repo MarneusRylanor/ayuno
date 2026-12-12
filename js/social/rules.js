@@ -86,6 +86,7 @@ export const MESSAGES = {
   codigo_no_existe: 'Ese código no existe.',
   codigo_propio: 'Ese es tu propio código.',
   sin_solicitud: 'No hay solicitud pendiente.',
+  limite_solicitudes: 'Tienes muchas solicitudes sin responder. Espera a que te contesten.',
   gremio_lleno: 'Ese gremio ya tiene 12 miembros.',
   maximo_gremios: 'Puedes estar en 3 gremios como máximo.',
   solo_lider: 'Solo quien lidera el gremio puede hacer esto.',

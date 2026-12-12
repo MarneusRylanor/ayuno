@@ -3,6 +3,8 @@
 import { SocialError, toSocialError } from './rules.js';
 
 export const SESSION_KEY = 'ayuno.social.session.v1';
+export const PENDING_KEY = 'ayuno.social.pending.v1';
+export const PENDING_MS = 3600000; // a sign-in link is honoured for one hour after asking for it
 
 export function createClient({ url, anonKey, fetchFn = globalThis.fetch?.bind(globalThis), storage = globalThis.localStorage, now = () => Date.now() }) {
   const base = String(url).replace(/\/+$/, '');
@@ -27,6 +29,15 @@ export function createClient({ url, anonKey, fetchFn = globalThis.fetch?.bind(gl
       : null;
     if (session) storage?.setItem(SESSION_KEY, JSON.stringify(session));
     else storage?.removeItem(SESSION_KEY);
+  }
+
+  function readPending() {
+    try {
+      const v = JSON.parse(storage?.getItem(PENDING_KEY) ?? 'null');
+      return v && typeof v.email === 'string' && now() - v.at >= 0 && now() - v.at < PENDING_MS ? v : null;
+    } catch {
+      return null;
+    }
   }
 
   async function call(path, { method = 'GET', body, auth = true, headers = {} } = {}) {
@@ -85,26 +96,37 @@ export function createClient({ url, anonKey, fetchFn = globalThis.fetch?.bind(gl
     // Auth: a 6-digit code by email (works inside an installed PWA, unlike a magic link).
     // Sends a sign-in email. With a custom template it carries a 6-digit code; with the default one, a link
     // that comes back to `redirectTo` with the session in the URL hash (see consumeRedirect).
-    sendCode: (email, redirectTo) =>
-      call(`/auth/v1/otp${redirectTo ? `?redirect_to=${encodeURIComponent(redirectTo)}` : ''}`, {
+    async sendCode(email, redirectTo) {
+      const address = String(email).trim();
+      const res = await call(`/auth/v1/otp${redirectTo ? `?redirect_to=${encodeURIComponent(redirectTo)}` : ''}`, {
         method: 'POST',
         auth: false,
-        body: { email: String(email).trim(), create_user: true },
-      }),
+        body: { email: address, create_user: true },
+      });
+      storage?.setItem(PENDING_KEY, JSON.stringify({ email: address.toLowerCase(), at: now() }));
+      return res;
+    },
     // Reads a session from a magic-link return (#access_token=…&refresh_token=…). Returns true if signed in.
+    // Accepted only if this device asked for a sign-in less than an hour ago and the link is for that same
+    // email: a link somebody else sends you must never sign you into their account.
     async consumeRedirect(hash) {
       const p = new URLSearchParams(String(hash ?? '').replace(/^#/, ''));
       const access = p.get('access_token');
       const refresh = p.get('refresh_token');
       if (!access || !refresh) return false;
-      writeSession({ access_token: access, refresh_token: refresh, expires_in: Number(p.get('expires_in')) || 3600, user: null });
+      const pending = readPending();
+      storage?.removeItem(PENDING_KEY);
+      if (session || !pending) return false;
+      let user = null;
       try {
-        const user = await call('/auth/v1/user');
-        if (user?.id) writeSession({ ...session, user: { id: user.id, email: user.email } });
+        const res = await fetchFn(`${base}/auth/v1/user`, { headers: { apikey: anonKey, Authorization: `Bearer ${access}` } });
+        user = res.ok ? JSON.parse(await res.text()) : null;
       } catch {
-        /* keep tokens; the next call refreshes or signs out */
+        return false;
       }
-      return Boolean(session?.user?.id);
+      if (!user?.id || String(user.email ?? '').toLowerCase() !== pending.email) return false;
+      writeSession({ access_token: access, refresh_token: refresh, expires_in: Number(p.get('expires_in')) || 3600, user });
+      return true;
     },
     async verifyCode(email, code) {
       const s = await call('/auth/v1/verify', {
@@ -112,6 +134,7 @@ export function createClient({ url, anonKey, fetchFn = globalThis.fetch?.bind(gl
         auth: false,
         body: { type: 'email', email: String(email).trim(), token: String(code).trim() },
       });
+      storage?.removeItem(PENDING_KEY);
       writeSession(s);
       return session;
     },
@@ -126,9 +149,10 @@ export function createClient({ url, anonKey, fetchFn = globalThis.fetch?.bind(gl
 
     rpc: (fn, args = {}) => call(`/rest/v1/rpc/${enc(fn)}`, { method: 'POST', body: args }),
     select: (table, query = 'select=*') => call(`/rest/v1/${enc(table)}?${query}`),
-    insert: (table, row) => call(`/rest/v1/${enc(table)}`, { method: 'POST', body: row, headers: { Prefer: 'return=representation' } }),
+    // Writes return nothing: several tables do not let the client read every column back.
+    insert: (table, row) => call(`/rest/v1/${enc(table)}`, { method: 'POST', body: row, headers: { Prefer: 'return=minimal' } }),
     update: (table, filter, patch) =>
-      call(`/rest/v1/${enc(table)}?${filter}`, { method: 'PATCH', body: patch, headers: { Prefer: 'return=representation' } }),
+      call(`/rest/v1/${enc(table)}?${filter}`, { method: 'PATCH', body: patch, headers: { Prefer: 'return=minimal' } }),
     remove: (table, filter) => call(`/rest/v1/${enc(table)}?${filter}`, { method: 'DELETE' }),
   };
 }
@@ -138,13 +162,14 @@ export function socialApi(client) {
   const eq = (v) => `eq.${encodeURIComponent(v)}`;
   return {
     client,
+    // Own full row (friend code, time zone…) comes from an RPC: other people only read the public game columns.
     async myProfile() {
-      const rows = await client.select('profiles', `select=*&id=${eq(client.userId)}`);
-      return rows?.[0] ?? null;
+      const rows = await client.rpc('my_profile');
+      return (Array.isArray(rows) ? rows[0] : rows) ?? null;
     },
-    createProfile: ({ handle, displayName, heroClass = 'brasas', rank = 'aprendiz', gender = null, timezone }) => {
+    async createProfile({ handle, displayName, heroClass = 'brasas', rank = 'aprendiz', gender = null, timezone }) {
       const at = new Date().toISOString();
-      return client.insert('profiles', {
+      await client.insert('profiles', {
         id: client.userId,
         handle,
         display_name: displayName,
@@ -155,8 +180,14 @@ export function socialApi(client) {
         adult_confirmed_at: at,
         safety_ack_at: at,
       });
+      const me = await this.myProfile();
+      return me ? [me] : [];
     },
-    updateProfile: (patch) => client.update('profiles', `id=${eq(client.userId)}`, patch),
+    async updateProfile(patch) {
+      await client.update('profiles', `id=${eq(client.userId)}`, patch);
+      const me = await this.myProfile();
+      return me ? [me] : [];
+    },
     feed: (limit = 30) =>
       client.select(
         'chronicles',
