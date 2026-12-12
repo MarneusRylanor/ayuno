@@ -92,6 +92,10 @@ export const MESSAGES = {
   no_miembro: 'No eres parte de ese gremio.',
   sin_perfil: 'Primero crea tu perfil.',
   sin_sesion: 'Tu sesión terminó. Entra de nuevo.',
+  codigo_invalido: 'Código incorrecto o vencido. Usa el del último correo o pide uno nuevo.',
+  espera_reenvio: 'Espera un momento antes de pedir otro código.',
+  limite_correos: 'Se enviaron muchos correos seguidos. Intenta de nuevo en un rato.',
+  correo_invalido: 'Revisa tu correo: parece que está mal escrito.',
   bloqueo_propio: 'No puedes bloquear tu propia cuenta.',
   handle_tomado: 'Ese nombre de usuario ya está en uso.',
   red: 'Sin conexión. Inténtalo más tarde.',
@@ -110,6 +114,12 @@ export class SocialError extends Error {
 export function toSocialError(status, body) {
   const msg = String(body?.message ?? body?.msg ?? body?.error_description ?? body?.error ?? '');
   if (MESSAGES[msg]) return new SocialError(msg);
+  const code = String(body?.error_code ?? '');
+  if (code === 'otp_expired' || (/token has expired|invalid/i.test(msg) && /token|otp/i.test(msg))) return new SocialError('codigo_invalido', msg);
+  if (code === 'over_email_send_rate_limit' || status === 429) {
+    return /after \d+ seconds?/i.test(msg) ? new SocialError('espera_reenvio', msg) : new SocialError('limite_correos', msg);
+  }
+  if (code === 'email_address_invalid' || /email address .* invalid|unable to validate email/i.test(msg)) return new SocialError('correo_invalido', msg);
   if (body?.code === '23505' && /handle/.test(msg + (body?.details ?? ''))) return new SocialError('handle_tomado');
   if (status === 401 || /JWT expired/i.test(msg)) return new SocialError('sin_sesion', msg);
   return new SocialError('desconocido', `${status} ${msg}`.trim());
@@ -209,3 +219,40 @@ export const REPORT_REASONS = [
   'Datos de otra persona',
   'Otro',
 ];
+
+// ---- Sign-in helpers ----
+export const RESEND_SECONDS = 60;
+export const normalizeEmail = (e) => String(e ?? '').trim().toLowerCase();
+export const looksLikeEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizeEmail(e));
+export const onlyDigits = (s, max = 6) => String(s ?? '').replace(/\D/g, '').slice(0, max);
+
+// Seconds left before another code can be requested (sentAt = ms of the last send).
+export const resendWait = (sentAt, now = Date.now()) =>
+  sentAt ? Math.max(0, Math.ceil((sentAt + RESEND_SECONDS * 1000 - now) / 1000)) : 0;
+
+const COMMON_DOMAINS = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.com.mx', 'icloud.com', 'live.com', 'live.com.mx', 'hotmail.es', 'me.com', 'protonmail.com'];
+function distance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+// «ana@gmial.com» -> «ana@gmail.com». Returns null when the domain looks fine or is unknown.
+export function suggestEmail(email) {
+  const e = normalizeEmail(email);
+  const at = e.lastIndexOf('@');
+  if (at < 1) return null;
+  const domain = e.slice(at + 1);
+  if (!domain || COMMON_DOMAINS.includes(domain)) return null;
+  let best = null;
+  for (const d of COMMON_DOMAINS) {
+    const dist = distance(domain, d);
+    if (dist <= 2 && (!best || dist < best.dist)) best = { d, dist };
+  }
+  return best ? `${e.slice(0, at)}@${best.d}` : null;
+}

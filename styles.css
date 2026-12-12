@@ -664,3 +664,9 @@ html[data-vt-dir="back"]::view-transition-new(root) { animation-name: vtInLeft; 
 .boss-art .boss-img { width: 140px; height: 140px; object-fit: contain; animation: bossIdle 3.6s ease-in-out infinite; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6)); }
 .boss-card.won .boss-art .boss-img { animation: none; filter: grayscale(0.7) drop-shadow(0 0 20px rgba(255, 181, 71, 0.6)); transform: rotate(-8deg); }
 @media (prefers-reduced-motion: reduce) { .boss-art .boss-img { animation: none !important; } }
+
+/* Sign-in */
+.link { color: var(--cyan, #2ec5e8); text-decoration: underline; font: inherit; padding: 0; }
+.soc-suggest { min-height: 18px; margin-top: 6px; }
+.soc-email-sent { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 18px; margin: 2px 0 8px; word-break: break-all; }
+.soc-otp { width: 100%; font-size: 30px; letter-spacing: 10px; text-align: center; font-variant-numeric: tabular-nums; }

@@ -95,7 +95,7 @@ export function entryCard() {
 // Main sheet
 // ---------------------------------------------------------------------------
 export function openSocial(ctx, derived) {
-  const ui = { tab: 'feed', step: null, email: '', profile: null, busy: false };
+  const ui = { tab: 'feed', step: null, email: prefs().lastEmail ?? '', sentAt: 0, profile: null, busy: false };
   ctx.openSheet(`<div id="soc" class="soc"></div>`, {
     onMount(sheet, close) {
       const root = sheet.querySelector('#soc');
@@ -158,27 +158,9 @@ export function openSocial(ctx, derived) {
 
       // ---- Gate: safety, age, privacy, email code ----
       function renderGate() {
-        if (ui.step === 'code') {
-          show(`<h2>Revisa tu correo</h2>
-            <p class="muted">Enviamos un correo a <b>${esc(ui.email)}</b>. Si trae un código de 6 dígitos, escríbelo aquí. Si trae un enlace, ábrelo en este mismo dispositivo.</p>
-            <label class="field" for="soc-code">Código</label>
-            <input class="input" style="width:100%" id="soc-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
-            <div class="actions"><button class="btn primary" id="soc-verify">Entrar</button><button class="btn" id="soc-back">Usar otro correo</button></div>`);
-          root.querySelector('#soc-verify').addEventListener('click', () =>
-            run(async () => {
-              await getApi().client.verifyCode(ui.email, root.querySelector('#soc-code').value);
-              ui.step = null;
-              await render();
-            }),
-          );
-          root.querySelector('#soc-back').addEventListener('click', () => {
-            ui.step = null;
-            renderGate();
-          });
-          return;
-        }
-        show(`<h2>El Gran Consejo</h2>
-          <p class="muted">Comparte la historia de tu personaje con amigos y gremios. Aquí nadie compite por horas: solo cuenta la constancia.</p>
+        if (ui.step === 'code') return renderCode();
+        const returning = prefs().gateAccepted === true;
+        const notices = `
           <div class="card soc-safety">
             <b>Antes de entrar</b>
             <p class="small" style="margin:6px 0">No ayunes sin supervisión de tu médico si estás en alguno de estos casos:</p>
@@ -193,26 +175,131 @@ export function openSocial(ctx, derived) {
               <li>Puedes borrar tu cuenta social cuando quieras.</li>
             </ul>
           </div>
-          ${rulesBlock()}
+          ${rulesBlock()}`;
+        show(`<h2>El Gran Consejo</h2>
+          <p class="muted">Comparte la historia de tu personaje con amigos y gremios. Aquí nadie compite por horas: solo cuenta la constancia.</p>
+          ${
+            returning
+              ? `<details class="card small"><summary><b>Avisos de salud, privacidad y reglas</b></summary>${notices}</details>`
+              : `${notices}
           <label class="opt"><input type="checkbox" id="soc-adult"><span class="opt-body"><b>Tengo 18 años o más</b></span><span class="opt-mark"></span></label>
-          <label class="opt"><input type="checkbox" id="soc-ack"><span class="opt-body"><b>Leí quién no debe ayunar sin médico, las señales para detenerme y las reglas</b></span><span class="opt-mark"></span></label>
-          <label class="field" for="soc-email">Correo</label>
-          <input class="input" style="width:100%" id="soc-email" type="email" autocomplete="email" placeholder="tu@correo.com" value="${esc(ui.email)}">
-          <div class="actions"><button class="btn primary" id="soc-send" disabled>Enviar código</button><button class="btn" data-close>Ahora no</button></div>`);
+          <label class="opt"><input type="checkbox" id="soc-ack"><span class="opt-body"><b>Leí quién no debe ayunar sin médico, las señales para detenerme y las reglas</b></span><span class="opt-mark"></span></label>`
+          }
+          <form id="soc-email-form" novalidate>
+            <label class="field" for="soc-email">Tu correo</label>
+            <input class="input" style="width:100%" id="soc-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="tu@correo.com" value="${esc(ui.email)}">
+            <div class="small soc-suggest" id="soc-suggest" aria-live="polite"></div>
+            <p class="small muted" style="margin:6px 0 0">Te mandamos un código de 6 dígitos. Sin contraseñas.</p>
+            <div class="actions"><button class="btn primary" type="submit" id="soc-send" disabled>Enviar código</button><button class="btn" type="button" data-close>Ahora no</button></div>
+          </form>`);
         const send = root.querySelector('#soc-send');
+        const emailEl = root.querySelector('#soc-email');
+        const suggestEl = root.querySelector('#soc-suggest');
+        const accepted = () => returning || (root.querySelector('#soc-adult').checked && root.querySelector('#soc-ack').checked);
         const upd = () => {
-          send.disabled = !(root.querySelector('#soc-adult').checked && root.querySelector('#soc-ack').checked && /\S+@\S+\.\S+/.test(root.querySelector('#soc-email').value));
+          send.disabled = !(accepted() && R.looksLikeEmail(emailEl.value));
+          const sug = R.suggestEmail(emailEl.value);
+          suggestEl.innerHTML = sug ? `¿Quisiste decir <button type="button" class="link" id="soc-sug">${esc(sug)}</button>?` : '';
+          suggestEl.querySelector('#soc-sug')?.addEventListener('click', () => {
+            emailEl.value = sug;
+            upd();
+          });
         };
-        root.querySelectorAll('#soc-adult, #soc-ack, #soc-email').forEach((el) => el.addEventListener('input', upd));
+        root.querySelectorAll('#soc-adult, #soc-ack, #soc-email').forEach((el) => el?.addEventListener('input', upd));
         root.querySelectorAll('#soc-adult, #soc-ack').forEach((el) => el.addEventListener('change', upd));
-        send.addEventListener('click', () =>
+        upd();
+        root.querySelector('#soc-email-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (send.disabled) return;
           run(async () => {
-            ui.email = root.querySelector('#soc-email').value.trim();
-            await getApi().client.sendCode(ui.email, returnUrl());
+            ui.email = R.normalizeEmail(emailEl.value);
+            send.disabled = true;
+            send.textContent = 'Enviando…';
+            try {
+              await getApi().client.sendCode(ui.email, returnUrl());
+            } finally {
+              send.textContent = 'Enviar código';
+              send.disabled = false;
+            }
+            savePrefs({ gateAccepted: true, lastEmail: ui.email });
+            ui.sentAt = Date.now();
             ui.step = 'code';
             renderGate();
+          });
+        });
+      }
+
+      // ---- Code step: show where it went, accept paste, resend with a countdown ----
+      function renderCode() {
+        show(`<h2>Revisa tu correo</h2>
+          <p>Mandamos un código a</p>
+          <div class="soc-email-sent"><b>${esc(ui.email)}</b> <button class="link" id="soc-back">Cambiar</button></div>
+          <p class="small muted">Busca el correo «Tu código para El Gran Consejo». Si no llega en un minuto, revisa Spam.</p>
+          <form id="soc-code-form" novalidate>
+            <label class="field" for="soc-code">Código de 6 dígitos</label>
+            <input class="input soc-otp" id="soc-code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" placeholder="••••••" autofocus>
+            <div class="actions"><button class="btn primary" type="submit" id="soc-verify" disabled>Entrar</button></div>
+          </form>
+          <button class="btn block" id="soc-resend" disabled></button>
+          <p class="small muted">¿Te llegó un enlace en lugar de código? Ábrelo en este mismo dispositivo.</p>`);
+        const code = root.querySelector('#soc-code');
+        const verify = root.querySelector('#soc-verify');
+        const resend = root.querySelector('#soc-resend');
+        const tick = () => {
+          if (!resend.isConnected) return clearInterval(timer);
+          const wait = R.resendWait(ui.sentAt);
+          resend.disabled = wait > 0;
+          resend.textContent = wait > 0 ? `Enviar de nuevo en ${wait} s` : 'Enviar de nuevo';
+          return undefined;
+        };
+        const timer = setInterval(tick, 1000);
+        tick();
+        const submit = () =>
+          run(async () => {
+            verify.disabled = true;
+            verify.textContent = 'Entrando…';
+            try {
+              await getApi().client.verifyCode(ui.email, code.value);
+            } catch (err) {
+              code.value = '';
+              code.focus();
+              throw err;
+            } finally {
+              verify.textContent = 'Entrar';
+              verify.disabled = R.onlyDigits(code.value).length !== 6;
+            }
+            clearInterval(timer);
+            ui.step = null;
+            await render();
+          });
+        code.addEventListener('input', () => {
+          code.value = R.onlyDigits(code.value);
+          verify.disabled = code.value.length !== 6;
+          if (code.value.length === 6) submit();
+        });
+        root.querySelector('#soc-code-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (R.onlyDigits(code.value).length === 6) submit();
+        });
+        resend.addEventListener('click', () =>
+          run(async () => {
+            resend.disabled = true;
+            resend.textContent = 'Enviando…';
+            try {
+              await getApi().client.sendCode(ui.email, returnUrl());
+              ui.sentAt = Date.now();
+              ctx.toast('Código nuevo enviado. Usa el del último correo.');
+            } finally {
+              tick();
+            }
           }),
         );
+        root.querySelector('#soc-back').addEventListener('click', () => {
+          clearInterval(timer);
+          ui.step = null;
+          renderGate();
+        });
+        setTimeout(() => code.focus(), 50);
       }
 
       // ---- Create profile ----
