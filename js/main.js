@@ -27,6 +27,7 @@ import { sciMark, bindScience } from './ui/science.js';
 import { SCIENCE_HINT } from './content/evidence.js';
 import { SUPPORT_FACTS, SUPPORT_ORDER, SUPPORT_CARD, SUPPORT_NUDGE } from './content/support.js';
 import { currentMoment, dueNudge } from './core/support.js';
+import * as foodUi from './ui/food-ui.js';
 
 const app = document.getElementById('app');
 const live = document.getElementById('live');
@@ -319,6 +320,7 @@ function viewTimer() {
 
     ${a && elapsedH < target ? supportCard(now) : ''}
     ${a ? phaseCard(phase, elapsedH, elapsedH >= target) : ''}
+    ${foodUi.mesaCard(state, { fasting: !!a, now })}
   </section>`;
 }
 
@@ -597,6 +599,8 @@ function viewMe() {
     </div>`
         : ''
     }
+
+    ${foodUi.settingsCard(state)}
 
     <h2 class="section-title">${t`Idioma`}</h2>
     <div class="card">${langPicker()}</div>
@@ -1116,6 +1120,7 @@ function download(name, text) {
 
 function bind() {
   const $ = (sel) => app.querySelector(sel);
+  foodUi.bind(app, { get: () => state, commit, openSheet, toast });
   app.querySelectorAll('[data-proto]').forEach((b) =>
     b.addEventListener('click', () => {
       if (b.dataset.proto === 'custom') return customSheet();

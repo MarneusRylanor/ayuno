@@ -1,6 +1,7 @@
 import { cleanProfile } from './survey.js';
 import { normalizeGame, newGame, rankFromProtocol } from './game.js';
 import { resolveProtocol, MIN_CUSTOM_HOURS, MAX_CUSTOM_HOURS } from './protocols.js';
+import { normalizeFood, emptyFood } from './food.js';
 import { t } from '../i18n/index.js';
 
 // Local-only persistence. Schema is versioned so a native iOS app can import the same JSON export.
@@ -13,7 +14,8 @@ import { t } from '../i18n/index.js';
 //   fasts: [{ id, start, end, targetHours, protocolId, note }],
 //   weights: [{ id, at, kg }],
 //   game: null | see core/game.js newGame(),
-//   profile: null | { age, sex, heightCm, weightKg, goal, experience, flags, heroClass, completedAt }
+//   profile: null | { age, sex, heightCm, weightKg, goal, experience, flags, heroClass, completedAt },
+//   food: see core/food.js emptyFood() (Mesa: optional calorie log, own foods, water)
 // }
 // All times are epoch milliseconds.
 
@@ -29,6 +31,7 @@ export function emptyState() {
     weights: [],
     profile: null,
     game: null,
+    food: emptyFood(),
   };
 }
 
@@ -95,6 +98,7 @@ export function normalize(raw) {
     .sort((x, y) => x.at - y.at);
   base.profile = cleanProfile(raw.profile);
   base.game = normalizeGame(raw.game);
+  base.food = normalizeFood(raw.food);
   return base;
 }
 

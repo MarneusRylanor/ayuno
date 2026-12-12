@@ -777,3 +777,32 @@ details.myths summary { min-height: 44px; display: flex; align-items: center; }
 .support-card { border-color: rgba(255, 181, 71, 0.35); background: linear-gradient(180deg, rgba(255, 181, 71, 0.1), rgba(255, 181, 71, 0.03)); }
 .support-card h2 { margin: 0 0 6px; font-size: 16px; color: var(--amber); }
 .support-card p { margin: 4px 0 0; font-size: 15px; }
+
+/* ---------- Mesa: water, meal ideas, optional calorie log ---------- */
+.mesa-water { display: flex; align-items: center; gap: 10px; }
+.mesa-water .mesa-k { color: var(--muted); font-size: 14px; }
+.mesa-water .mesa-n { flex: 1; font-size: 17px; font-variant-numeric: tabular-nums; }
+.mesa-water .btn { margin-top: 0; }
+.mesa-totals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 12px; padding-top: 14px; border-top: 1px solid var(--card-border); }
+.mesa-totals .big-num { font-size: 26px; font-variant-numeric: tabular-nums; }
+.mesa .row .btn { margin-top: 0; }
+.mesa #ideas-btn { margin-top: 12px; }
+.fact { font-size: 14.5px; line-height: 1.45; margin: 10px 0; }
+.fact .tag { margin-right: 6px; }
+.chip.mini { font-size: 11.5px; padding: 3px 9px; min-height: 0; }
+.idea-filters, .seg { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.idea { border: 1px solid var(--card-border); background: var(--card); border-radius: 16px; padding: 4px 14px; margin: 0 0 8px; }
+.idea[hidden] { display: none; }
+.idea summary > span { display: flex; flex-direction: column; gap: 2px; }
+.idea-tags { display: flex; gap: 6px; margin: 2px 0 8px; }
+.idea-lines { list-style: none; margin: 0 0 10px; padding: 0; }
+.idea-lines li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--card-border); font-size: 14.5px; }
+.idea-lines li span:last-child { text-align: right; white-space: nowrap; }
+.food-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 48px; padding: 10px 4px; background: none; border: 0; border-bottom: 1px solid var(--card-border); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.food-row:active { background: rgba(245, 247, 255, 0.06); }
+.food-name { font-size: 15.5px; }
+.mini-title { font-size: 12.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 14px 0 2px; }
+.portion-sum { min-height: 22px; margin: 10px 2px 0; color: var(--amber); font-variant-numeric: tabular-nums; }
+.meal { margin: 0 0 14px; }
+.meal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 4px; border-bottom: 1px solid var(--card-border); }
+.mesa-totals .muted { font-size: 13px; }

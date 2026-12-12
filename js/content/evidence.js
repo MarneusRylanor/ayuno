@@ -56,6 +56,35 @@ export const SOURCES = Object.freeze({
     'completo',
   ),
 
+  // Mesa (calories and meals). Fichas added with Fasting/calorias-y-comidas.md.
+  'Lin 2023': src(
+    /* i18n-ignore */ 'Lin S, Cienfuegos S, Ezpeleta M, et al. Time-Restricted Eating Without Calorie Counting for Weight Loss in a Racially Diverse Population: A Randomized Controlled Trial. Annals of Internal Medicine. 2023;176(7):885-895.',
+    '10.7326/M23-0052',
+    'completo',
+  ),
+  'Shukla 2015': src(
+    /* i18n-ignore */ 'Shukla AP, Iliescu RG, Thomas CE, Aronne LJ. Food Order Has a Significant Impact on Postprandial Glucose and Insulin Levels. Diabetes Care. 2015;38(7):e98-e99.',
+    '10.2337/dc15-0429',
+    'completo',
+  ),
+  // Key without the umlaut so it matches the ficha file name (ficha-jager-2017.md).
+  'Jager 2017': src(
+    /* i18n-ignore */ 'Jäger R, Kerksick CM, Campbell BI, et al. International Society of Sports Nutrition Position Stand: protein and exercise. Journal of the International Society of Sports Nutrition. 2017;14:20.',
+    '10.1186/s12970-017-0177-8',
+    'completo',
+  ),
+  // Ficha limited to the diet sections of the guideline.
+  'Jensen 2014': src(
+    /* i18n-ignore */ 'Jensen MD, Ryan DH, Apovian CM, et al. 2013 AHA/ACC/TOS Guideline for the Management of Overweight and Obesity in Adults. Circulation. 2014;129(25 Suppl 2):S102-S138.',
+    '10.1161/01.cir.0000437739.71477.ee',
+    'completo',
+  ),
+  'Levinson 2017': src(
+    /* i18n-ignore */ 'Levinson CA, Fewell L, Brosof LC. My Fitness Pal calorie tracker usage in the eating disorders. Eating Behaviors. 2017;27:14-16.',
+    '10.1016/j.eatbeh.2017.08.003',
+    'completo',
+  ),
+
   // --- Abstract only: provisional until a full-text ficha exists ---
   'Rothman 1991': src(
     /* i18n-ignore */ 'Rothman DL, Magnusson I, Katz LD, et al. Quantitation of Hepatic Glycogenolysis and Gluconeogenesis in Fasting Humans With 13C NMR. Science. 1991.',
