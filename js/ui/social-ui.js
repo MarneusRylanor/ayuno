@@ -1,0 +1,577 @@
+// «Consejo de la Vela»: social layer UI (friends, feed, cheers, guilds, legend board).
+// Logic: social/rules.js and social/client.js. Server: supabase/migrations. Design: Fasting/red-social-ayuno.md.
+// Weight, body data, health answers and exact hours never leave the phone.
+import * as config from '../social/config.js';
+import { createClient, socialApi } from '../social/client.js';
+import * as R from '../social/rules.js';
+import * as G from '../core/game.js';
+import * as safety from '../content/safety.js';
+import { hpBar } from './realm.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => (Math.round(Number(n) * 10) / 10).toLocaleString('es-MX');
+const PREFS_KEY = 'ayuno.social.prefs.v1';
+const RANK_NAMES = { aprendiz: 'Aprendiz', escudero: 'Escudero/a', caballero: 'Caballero/a de la Vela' };
+
+let api = null;
+function getApi() {
+  if (!config.isConfigured()) return null;
+  if (!api) api = socialApi(createClient({ url: config.SUPABASE_URL, anonKey: config.SUPABASE_ANON_KEY }));
+  return api;
+}
+
+export const isReady = () => Boolean(getApi()?.client.isSignedIn());
+
+function prefs() {
+  try {
+    return { visibility: 'friends', ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') };
+  } catch {
+    return { visibility: 'friends' };
+  }
+}
+function savePrefs(p) {
+  localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs(), ...p }));
+}
+
+const classLabel = (spec) => {
+  const c = G.classInfo(spec || 'brasas');
+  return `${c.icon} ${esc(c.name)}`;
+};
+const bossName = (key) => G.ACTS.flatMap((a) => a.bosses).find((b) => b.id === key) ?? { name: 'Jefe del gremio', icon: '👹' };
+const treeIndex = (defeated) => Math.max(0, G.TREE_STAGES.indexOf(G.TREE_STAGES.filter((t) => defeated >= t.min).pop()));
+
+// Entry card for the Reino tab.
+export function entryCard() {
+  return `<button class="card social-entry" id="social-btn">
+    <div class="ro-i">🕯️</div>
+    <div><b>Consejo de la Vela</b><div class="small muted">Amigos, gremios y crónicas. Se comparte tu historia, nunca tu peso ni tus horas.</div></div>
+  </button>`;
+}
+
+// ---------------------------------------------------------------------------
+// Main sheet
+// ---------------------------------------------------------------------------
+export function openSocial(ctx, derived) {
+  const ui = { tab: 'feed', step: null, email: '', profile: null, busy: false };
+  ctx.openSheet(`<div id="soc" class="soc"></div>`, {
+    onMount(sheet, close) {
+      const root = sheet.querySelector('#soc');
+      const show = (html) => {
+        root.innerHTML = html;
+      };
+      const fail = (err) => ctx.toast(err?.message || R.MESSAGES.desconocido);
+      const run = async (fn) => {
+        if (ui.busy) return;
+        ui.busy = true;
+        try {
+          await fn();
+        } catch (err) {
+          fail(err);
+          if (err?.code === 'sin_sesion') ui.step = null;
+        } finally {
+          ui.busy = false;
+        }
+      };
+
+      async function render() {
+        const a = getApi();
+        if (!a) return show(notConfigured());
+        if (!a.client.isSignedIn()) return renderGate();
+        if (!ui.profile) {
+          try {
+            ui.profile = await a.myProfile();
+          } catch (err) {
+            fail(err);
+            if (!a.client.isSignedIn()) return renderGate();
+            return show(`<h2>Consejo de la Vela</h2><p class="muted">${esc(err.message)}</p><div class="actions"><button class="btn" data-close>Cerrar</button></div>`);
+          }
+        }
+        if (!ui.profile) return renderCreateProfile();
+        await syncGame(a);
+        return renderMain();
+      }
+
+      // Keep public game data (class, rank, Power, tree, bosses) in sync. Never weight or hours.
+      async function syncGame(a) {
+        if (!derived) return;
+        const patch = {
+          hero_class: derived.classId,
+          rank: derived.rankId,
+          power: Math.max(ui.profile.power ?? 0, derived.power),
+          tree_stage: Math.max(ui.profile.tree_stage ?? 0, treeIndex(derived.defeated)),
+          bosses_defeated: Math.max(ui.profile.bosses_defeated ?? 0, derived.defeated),
+        };
+        const changed = Object.keys(patch).some((k) => patch[k] !== ui.profile[k]);
+        if (!changed) return;
+        try {
+          const rows = await a.updateProfile(patch);
+          if (rows?.[0]) ui.profile = rows[0];
+        } catch {
+          /* not critical */
+        }
+      }
+
+      // ---- Gate: safety, age, privacy, email code ----
+      function renderGate() {
+        if (ui.step === 'code') {
+          show(`<h2>Revisa tu correo</h2>
+            <p class="muted">Enviamos un código de 6 dígitos a <b>${esc(ui.email)}</b>.</p>
+            <label class="field" for="soc-code">Código</label>
+            <input class="input" style="width:100%" id="soc-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
+            <div class="actions"><button class="btn primary" id="soc-verify">Entrar</button><button class="btn" id="soc-back">Usar otro correo</button></div>`);
+          root.querySelector('#soc-verify').addEventListener('click', () =>
+            run(async () => {
+              await getApi().client.verifyCode(ui.email, root.querySelector('#soc-code').value);
+              ui.step = null;
+              await render();
+            }),
+          );
+          root.querySelector('#soc-back').addEventListener('click', () => {
+            ui.step = null;
+            renderGate();
+          });
+          return;
+        }
+        show(`<h2>Consejo de la Vela</h2>
+          <p class="muted">Comparte la historia de tu Velador con amigos y gremios. Aquí nadie compite por horas: solo cuenta la constancia.</p>
+          <div class="card soc-safety">
+            <b>Antes de entrar</b>
+            <p class="small" style="margin:6px 0">No ayunes sin tu médico si te aplica algo de esto:</p>
+            <ul class="small">${[...safety.NOT_RECOMMENDED, ...safety.MEDICAL_SUPERVISION].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+            <p class="small" style="margin:6px 0"><b>Detente ya</b> si tienes: ${esc(safety.STOP_NOW.join('; ').toLowerCase())}. ${esc(safety.STOP_NOW_ACTION)}</p>
+          </div>
+          <div class="card small">
+            <b>Tu privacidad</b>
+            <ul>
+              <li>Tu peso, tus medidas y tus respuestas de salud nunca salen de este teléfono.</li>
+              <li>Tus amigos y tu gremio ven tu personaje, tus jefes, tu Árbol y si cumpliste tu meta. Nunca tus horas exactas.</li>
+              <li>Puedes borrar tu cuenta social cuando quieras.</li>
+            </ul>
+          </div>
+          <label class="opt"><input type="checkbox" id="soc-adult"><span class="opt-body"><b>Tengo 18 años o más</b></span><span class="opt-mark"></span></label>
+          <label class="opt"><input type="checkbox" id="soc-ack"><span class="opt-body"><b>Leí quién no debe ayunar sin médico y las señales para detenerme</b></span><span class="opt-mark"></span></label>
+          <label class="field" for="soc-email">Correo</label>
+          <input class="input" style="width:100%" id="soc-email" type="email" autocomplete="email" placeholder="tu@correo.com" value="${esc(ui.email)}">
+          <div class="actions"><button class="btn primary" id="soc-send" disabled>Enviar código</button><button class="btn" data-close>Ahora no</button></div>`);
+        const send = root.querySelector('#soc-send');
+        const upd = () => {
+          send.disabled = !(root.querySelector('#soc-adult').checked && root.querySelector('#soc-ack').checked && /\S+@\S+\.\S+/.test(root.querySelector('#soc-email').value));
+        };
+        root.querySelectorAll('#soc-adult, #soc-ack, #soc-email').forEach((el) => el.addEventListener('input', upd));
+        root.querySelectorAll('#soc-adult, #soc-ack').forEach((el) => el.addEventListener('change', upd));
+        send.addEventListener('click', () =>
+          run(async () => {
+            ui.email = root.querySelector('#soc-email').value.trim();
+            await getApi().client.sendCode(ui.email);
+            ui.step = 'code';
+            renderGate();
+          }),
+        );
+      }
+
+      // ---- Create profile ----
+      function renderCreateProfile() {
+        show(`<h2>Tu Velador en el Consejo</h2>
+          <p class="muted">Tu clase, rango y Poder salen del juego. Elige cómo te verán.</p>
+          <label class="field" for="soc-name">Nombre visible</label>
+          <input class="input" style="width:100%" id="soc-name" maxlength="40" placeholder="Ana la Valiente">
+          <label class="field" for="soc-handle">Usuario</label>
+          <input class="input" style="width:100%" id="soc-handle" maxlength="20" placeholder="ana_vela" autocapitalize="off">
+          <p class="small muted">3 a 20 letras, números o guion bajo.</p>
+          <div class="actions"><button class="btn primary" id="soc-create">Crear perfil</button><button class="btn" data-close>Cancelar</button></div>`);
+        const handle = root.querySelector('#soc-handle');
+        handle.addEventListener('input', () => (handle.value = R.cleanHandle(handle.value)));
+        root.querySelector('#soc-create').addEventListener('click', () =>
+          run(async () => {
+            const h = R.cleanHandle(handle.value);
+            const name = root.querySelector('#soc-name').value.trim();
+            if (!R.HANDLE_RE.test(h) || !name) throw new Error('Escribe un nombre y un usuario válido.');
+            const rows = await getApi().createProfile({
+              handle: h,
+              displayName: name,
+              heroClass: derived?.classId ?? 'brasas',
+              rank: derived?.rankId ?? 'aprendiz',
+            });
+            ui.profile = rows?.[0] ?? (await getApi().myProfile());
+            await render();
+          }),
+        );
+      }
+
+      // ---- Main tabs ----
+      async function renderMain() {
+        const tabs = { feed: 'Muro', friends: 'Amigos', guilds: 'Gremios', me: 'Perfil' };
+        show(`<div class="soc-head"><h2>Consejo de la Vela</h2><span class="chip">${classLabel(ui.profile.hero_class)}</span></div>
+          <div class="seg soc-tabs" role="tablist">${Object.entries(tabs)
+            .map(([k, v]) => `<button role="tab" class="btn ${ui.tab === k ? 'primary' : ''}" data-tab="${k}" aria-selected="${ui.tab === k}">${v}</button>`)
+            .join('')}</div>
+          <div id="soc-body"><p class="muted">Cargando…</p></div>`);
+        root.querySelectorAll('[data-tab]').forEach((b) =>
+          b.addEventListener('click', () => {
+            ui.tab = b.dataset.tab;
+            renderMain();
+          }),
+        );
+        const body = root.querySelector('#soc-body');
+        try {
+          if (ui.tab === 'feed') await renderFeed(body);
+          else if (ui.tab === 'friends') await renderFriends(body);
+          else if (ui.tab === 'guilds') await renderGuilds(body);
+          else renderMe(body);
+        } catch (err) {
+          body.innerHTML = `<p class="muted">${esc(err.message)}</p>`;
+          if (err?.code === 'sin_sesion') setTimeout(render, 600);
+        }
+      }
+
+      async function renderFeed(body) {
+        const a = getApi();
+        const rows = await a.feed();
+        if (!rows.length) {
+          body.innerHTML = `<div class="empty">Aún no hay crónicas. Termina un ayuno y publícalo, o agrega amigos con tu código.</div>`;
+          return;
+        }
+        body.innerHTML = rows.map((c) => chronicleCard(c, a.client.userId)).join('');
+        body.querySelectorAll('[data-cheer]').forEach((b) =>
+          b.addEventListener('click', () =>
+            run(async () => {
+              const id = b.dataset.cheer;
+              if (b.dataset.on === '1') await a.uncheer(id);
+              else await a.cheer(id);
+              await renderMain();
+            }),
+          ),
+        );
+        body.querySelectorAll('[data-comment]').forEach((form) =>
+          form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = form.querySelector('input');
+            const text = input.value.trim().slice(0, R.MAX_COMMENT);
+            if (!text) return;
+            run(async () => {
+              await a.comment(form.dataset.comment, text);
+              await renderMain();
+            });
+          }),
+        );
+        body.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => moreMenu(b.dataset.more, b.dataset.author, b.dataset.own === '1')));
+      }
+
+      function moreMenu(chronicleId, author, own) {
+        const body = root.querySelector('#soc-body');
+        body.insertAdjacentHTML(
+          'afterbegin',
+          `<div class="card soc-menu">${
+            own
+              ? `<button class="btn danger block" id="m-del">Borrar esta crónica</button>`
+              : `<button class="btn block" id="m-rep">Reportar</button><button class="btn danger block" id="m-block">Bloquear a esta persona</button>`
+          }<button class="btn block" id="m-x">Cancelar</button></div>`,
+        );
+        body.querySelector('#m-x').addEventListener('click', renderMain);
+        body.querySelector('#m-del')?.addEventListener('click', () =>
+          run(async () => {
+            await getApi().deleteChronicle(chronicleId);
+            await renderMain();
+          }),
+        );
+        body.querySelector('#m-rep')?.addEventListener('click', () =>
+          run(async () => {
+            await getApi().report({ chronicleId, reason: 'Contenido inapropiado o peligroso' });
+            ctx.toast('Gracias. Lo revisaremos.');
+            await renderMain();
+          }),
+        );
+        body.querySelector('#m-block')?.addEventListener('click', () =>
+          run(async () => {
+            await getApi().block(author);
+            ctx.toast('Bloqueado. Ya no verán nada del otro.');
+            await renderMain();
+          }),
+        );
+      }
+
+      async function renderFriends(body) {
+        const a = getApi();
+        const [list, legend] = await Promise.all([a.friends(), a.legend(null)]);
+        const incoming = list.filter((f) => f.status === 'pending' && f.incoming);
+        const outgoing = list.filter((f) => f.status === 'pending' && !f.incoming);
+        const friends = list.filter((f) => f.status === 'accepted');
+        body.innerHTML = `
+          <div class="card">
+            <div class="small muted">Tu código de amistad</div>
+            <div class="soc-code">${esc(ui.profile.friend_code)}</div>
+            <button class="btn block" id="f-share">Compartir mi código</button>
+          </div>
+          <div class="row"><input class="input" style="flex:1" id="f-code" placeholder="Código de un amigo" autocapitalize="characters" maxlength="12"><button class="btn primary" id="f-add">Agregar</button></div>
+          ${incoming.length ? `<div class="section-title">Solicitudes</div>${incoming.map((f) => `<div class="card row"><div style="flex:1"><b>${esc(f.display_name)}</b><div class="small muted">@${esc(f.handle)}</div></div><button class="btn primary" data-accept="${esc(f.user_id)}">Aceptar</button><button class="btn" data-reject="${esc(f.user_id)}">No</button></div>`).join('')}` : ''}
+          <div class="section-title">Leyenda de la Vela</div>
+          <p class="small muted">Días con tu meta cumplida en las últimas 4 semanas. La única tabla del Consejo: cuenta días, nunca horas.</p>
+          ${legendList(legend)}
+          <div class="section-title">Amigos (${friends.length})</div>
+          ${friends.length ? friends.map(friendRow).join('') : '<div class="empty">Comparte tu código para sumar amigos.</div>'}
+          ${outgoing.length ? `<div class="section-title">Enviadas</div>${outgoing.map((f) => `<div class="card small">@${esc(f.handle)} · pendiente</div>`).join('')}` : ''}`;
+        body.querySelector('#f-share').addEventListener('click', () =>
+          shareText(`Únete a mi Consejo de la Vela en Fastheim. Mi código de amistad: ${ui.profile.friend_code}`),
+        );
+        body.querySelector('#f-add').addEventListener('click', () =>
+          run(async () => {
+            const st = await a.requestFriend(body.querySelector('#f-code').value.trim());
+            ctx.toast(st === 'accepted' ? '¡Ahora son amigos!' : 'Solicitud enviada.');
+            await renderMain();
+          }),
+        );
+        body.querySelectorAll('[data-accept],[data-reject]').forEach((b) =>
+          b.addEventListener('click', () =>
+            run(async () => {
+              await a.respondFriend(b.dataset.accept ?? b.dataset.reject, Boolean(b.dataset.accept));
+              await renderMain();
+            }),
+          ),
+        );
+      }
+
+      async function renderGuilds(body) {
+        const a = getApi();
+        const guilds = await a.guilds();
+        const weeks = await Promise.all(guilds.map((g) => a.guildWeek(g.id).catch(() => [])));
+        const legends = await Promise.all(guilds.map((g) => a.legend(g.id).catch(() => [])));
+        body.innerHTML = `
+          ${guilds
+            .map((g, i) => {
+              const p = R.bossProgress(weeks[i]);
+              const boss = bossName(p.bossKey);
+              const me = g.guild_members?.find((m) => m.user_id === a.client.userId);
+              const tree = G.treeStage(g.tree_points);
+              return `<div class="card guild">
+                <div class="row"><div style="flex:1"><b class="epic">${esc(g.name)}</b><div class="small muted">${g.guild_members?.length ?? 1}/12 · Árbol del gremio: ${tree.icon} ${esc(tree.name)}</div></div></div>
+                <div class="section-title">Jefe de la semana</div>
+                ${p.maxHp
+                  ? `<div class="row"><span style="font-size:28px">${boss.icon}</span><div style="flex:1"><b>${esc(boss.name)}</b>${p.defeated ? '<div class="small" style="color:var(--mint)">¡Vencido! Sus restos alimentan el Árbol del gremio.</div>' : ''}</div></div>${hpBar(p.left, p.maxHp)}`
+                  : '<p class="small muted">El jefe aparece con el primer ayuno de la semana.</p>'}
+                <p class="small muted">Cada miembro golpea una vez al día. Un ayuno más largo no pega más fuerte.</p>
+                ${(weeks[i] ?? []).map((m) => `<div class="row small"><span style="flex:1"><b>${esc(m.display_name)}</b> <span class="muted">${G.classInfo(m.hero_class || 'brasas').icon}</span></span><span>${m.days} ${m.days === 1 ? 'día' : 'días'} · ${fmt(m.damage)} de daño</span></div>`).join('')}
+                <div class="section-title">Leyenda del gremio</div>
+                ${legendList(legends[i])}
+                <div class="row" style="margin-top:10px">
+                  <button class="btn" style="flex:1" data-invite="${esc(g.invite_code)}" data-name="${esc(g.name)}">Invitar (${esc(g.invite_code)})</button>
+                  ${me?.role === 'owner' ? `<button class="btn" data-rotate="${esc(g.id)}">Nuevo código</button>` : ''}
+                  <button class="btn danger" data-leave="${esc(g.id)}">Salir</button>
+                </div>
+              </div>`;
+            })
+            .join('')}
+          ${guilds.length ? '' : '<div class="empty">Aún no estás en un gremio. Crea uno o únete con un código.</div>'}
+          <div class="card">
+            <b>Crear gremio</b>
+            <div class="row" style="margin-top:8px"><input class="input" style="flex:1" id="g-name" maxlength="30" placeholder="Guardia del Alba"><button class="btn primary" id="g-create">Crear</button></div>
+            <b style="display:block;margin-top:14px">Unirme con código</b>
+            <div class="row" style="margin-top:8px"><input class="input" style="flex:1" id="g-code" maxlength="12" autocapitalize="characters" placeholder="Código del gremio"><button class="btn" id="g-join">Unirme</button></div>
+            <p class="small muted">3 a 12 personas. Tus ayunos golpean al jefe del gremio: el gremio ve el día y el daño, nunca tus horas ni tu peso.</p>
+          </div>`;
+        body.querySelector('#g-create').addEventListener('click', () =>
+          run(async () => {
+            await a.createGuild(body.querySelector('#g-name').value.trim());
+            await renderMain();
+          }),
+        );
+        body.querySelector('#g-join').addEventListener('click', () =>
+          run(async () => {
+            await a.joinGuild(body.querySelector('#g-code').value.trim());
+            ctx.toast('¡Bienvenido al gremio!');
+            await renderMain();
+          }),
+        );
+        body.querySelectorAll('[data-invite]').forEach((b) =>
+          b.addEventListener('click', () => shareText(`Únete a mi gremio «${b.dataset.name}» en Fastheim. Código: ${b.dataset.invite}`)),
+        );
+        body.querySelectorAll('[data-rotate]').forEach((b) =>
+          b.addEventListener('click', () =>
+            run(async () => {
+              await a.rotateGuildCode(b.dataset.rotate);
+              await renderMain();
+            }),
+          ),
+        );
+        body.querySelectorAll('[data-leave]').forEach((b) =>
+          b.addEventListener('click', () => {
+            if (b.dataset.confirm !== '1') {
+              b.dataset.confirm = '1';
+              b.textContent = '¿Seguro?';
+              return;
+            }
+            run(async () => {
+              await a.leaveGuild(b.dataset.leave);
+              await renderMain();
+            });
+          }),
+        );
+      }
+
+      function renderMe(body) {
+        const p = ui.profile;
+        const pr = prefs();
+        body.innerHTML = `
+          <div class="card">
+            <b>${esc(p.display_name)}</b> <span class="muted">@${esc(p.handle)}</span>
+            <div class="small" style="margin-top:6px">${classLabel(p.hero_class)} · ${esc(RANK_NAMES[p.rank] ?? p.rank)} · Poder ${Number(p.power).toLocaleString('es-MX')} · ${p.bosses_defeated} jefes</div>
+          </div>
+          <label class="field" for="me-vis">Quién ve mi perfil</label>
+          <select class="input" style="width:100%" id="me-vis">
+            <option value="friends" ${p.visibility === 'friends' ? 'selected' : ''}>Amigos y gremio</option>
+            <option value="private" ${p.visibility === 'private' ? 'selected' : ''}>Solo yo</option>
+          </select>
+          <label class="field" for="me-post">Mis crónicas, por defecto</label>
+          <select class="input" style="width:100%" id="me-post">${visibilityOptions(pr.visibility)}</select>
+          <div class="card small" style="margin-top:14px">
+            Nunca se comparten: peso, medidas, respuestas de salud ni horas exactas. Los ayunos de 48 h o más no se publican.
+          </div>
+          <div class="actions">
+            <button class="btn" id="me-out">Cerrar sesión</button>
+            <button class="btn danger" id="me-del">Borrar mi cuenta social</button>
+          </div>`;
+        body.querySelector('#me-vis').addEventListener('change', (e) =>
+          run(async () => {
+            const rows = await getApi().updateProfile({ visibility: e.target.value });
+            if (rows?.[0]) ui.profile = rows[0];
+            ctx.toast('Guardado.');
+          }),
+        );
+        body.querySelector('#me-post').addEventListener('change', (e) => {
+          savePrefs({ visibility: e.target.value });
+          ctx.toast('Guardado.');
+        });
+        body.querySelector('#me-out').addEventListener('click', () =>
+          run(async () => {
+            await getApi().client.signOut();
+            ui.profile = null;
+            await render();
+          }),
+        );
+        const del = body.querySelector('#me-del');
+        del.addEventListener('click', () => {
+          if (del.dataset.confirm !== '1') {
+            del.dataset.confirm = '1';
+            del.textContent = 'Sí, borrar todo lo publicado';
+            return;
+          }
+          run(async () => {
+            await getApi().deleteAccount();
+            ui.profile = null;
+            ctx.toast('Cuenta social borrada. Tus datos del teléfono siguen aquí.');
+            await close();
+          });
+        });
+      }
+
+      render();
+    },
+  });
+}
+
+function notConfigured() {
+  return `<h2>Consejo de la Vela</h2>
+    <p class="muted">La red social todavía no está conectada. Pronto podrás sumar amigos y gremios.</p>
+    <div class="actions"><button class="btn" data-close>Cerrar</button></div>`;
+}
+
+function visibilityOptions(selected) {
+  return Object.entries(R.VISIBILITY)
+    .map(([k, v]) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${v}</option>`)
+    .join('');
+}
+
+function chronicleCard(c, me) {
+  const cheered = (c.cheers ?? []).some((x) => x.user_id === me);
+  const own = c.author === me;
+  const comments = c.comments ?? [];
+  return `<div class="card chronicle">
+    <div class="row"><div style="flex:1"><b>${esc(c.profiles?.display_name ?? 'Velador')}</b> <span class="small muted">${classLabel(c.hero_class)}</span>
+      <div class="small muted">${esc(new Date(`${c.fast_day}T12:00:00`).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }))}</div></div>
+      <button class="btn" aria-label="Más opciones" data-more="${esc(c.id)}" data-author="${esc(c.author)}" data-own="${own ? 1 : 0}">⋯</button></div>
+    ${c.title ? `<div class="epic" style="margin-top:8px;font-size:18px">${esc(c.title)}</div>` : ''}
+    ${c.note ? `<p style="margin:6px 0">${esc(c.note)}</p>` : ''}
+    <div class="row small" style="margin-top:8px">
+      ${c.goal_met ? '<span class="chip">✅ Meta cumplida</span>' : '<span class="chip">🌙 Cada hora cuenta</span>'}
+      <span class="chip">⚔️ ${fmt(c.damage)} de daño</span>
+    </div>
+    ${comments.map((m) => `<div class="small" style="margin-top:6px"><span class="muted">💬</span> ${esc(m.body)}</div>`).join('')}
+    <div class="row" style="margin-top:10px">
+      <button class="btn ${cheered ? 'primary' : ''}" data-cheer="${esc(c.id)}" data-on="${cheered ? 1 : 0}" ${own ? 'disabled' : ''}>🔥 ${(c.cheers ?? []).length || 'Ánimo'}</button>
+      <form data-comment="${esc(c.id)}" class="row" style="flex:1"><input class="input" style="flex:1" maxlength="${R.MAX_COMMENT}" placeholder="Comentar"></form>
+    </div>
+  </div>`;
+}
+
+function friendRow(f) {
+  const tree = G.TREE_STAGES[f.tree_stage ?? 0] ?? G.TREE_STAGES[0];
+  return `<div class="card row"><div style="flex:1"><b>${esc(f.display_name)}</b> <span class="small muted">@${esc(f.handle)}</span>
+    <div class="small">${classLabel(f.hero_class)} · ${esc(RANK_NAMES[f.rank] ?? '')}</div></div>
+    <div class="small" style="text-align:right">Poder ${Number(f.power ?? 0).toLocaleString('es-MX')}<br>${tree.icon} ${f.bosses_defeated ?? 0} jefes</div></div>`;
+}
+
+function legendList(rows) {
+  if (!rows?.length) return '<div class="empty small">Sin datos aún.</div>';
+  return rows
+    .map(
+      (r) => `<div class="row small legend ${r.is_legend ? 'is-legend' : ''}"><span style="flex:1">${r.is_legend ? '👑 ' : ''}<b>${esc(r.display_name)}</b> <span class="muted">${G.classInfo(r.hero_class || 'brasas').icon}</span></span><span>${esc(R.legendLabel(r))}</span></div>`,
+    )
+    .join('');
+}
+
+async function shareText(text) {
+  try {
+    if (navigator.share) await navigator.share({ text });
+    else {
+      await navigator.clipboard.writeText(text);
+      const el = document.createElement('div');
+      el.className = 'toast glass';
+      el.textContent = 'Copiado.';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 2000);
+    }
+  } catch {
+    /* cancelled */
+  }
+}
+
+// ---------------------------------------------------------------------------
+// After a fast: record it for the guild boss (private) and offer to publish a chronicle.
+// ---------------------------------------------------------------------------
+export function publishBlock(fast, damage) {
+  if (!isReady() || !R.shareCheck(fast).ok) return '';
+  return `<div class="card soc-publish" style="text-align:left;margin-top:16px" data-fast="${esc(fast.id)}" data-damage="${esc(damage ?? 0)}">
+    <h2>Crónica para el Consejo</h2>
+    <p class="small muted">Se comparte tu personaje, el daño y si cumpliste tu meta. Nunca tus horas ni tu peso.</p>
+    <input class="input" style="width:100%" id="pub-title" maxlength="${R.MAX_TITLE}" placeholder="Título (ej. Primer jefe sin ayuda)">
+    <input class="input" style="width:100%;margin-top:8px" id="pub-note" maxlength="${R.MAX_NOTE}" placeholder="Nota (opcional)">
+    <select class="input" style="width:100%;margin-top:8px" id="pub-vis">${visibilityOptions(prefs().visibility === 'private' ? 'friends' : prefs().visibility)}</select>
+    <button class="btn primary block" id="pub-go">Publicar crónica</button>
+  </div>`;
+}
+
+export function bindPublish(sheet, fast, damage, toast) {
+  const box = sheet.querySelector('.soc-publish');
+  const a = getApi();
+  if (!a || !a.client.isSignedIn() || !R.shareCheck(fast).ok) return;
+  // Always count the fast for the guild boss, privately, even if not published.
+  const recorded = a.recordFast(R.fastPayload(fast, { damage, publish: false })).catch((err) => {
+    if (err?.code !== 'sin_perfil') toast(err.message);
+    return null;
+  });
+  if (!box) return;
+  box.querySelector('#pub-go').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try {
+      const id = await recorded;
+      if (!id) throw new R.SocialError('desconocido');
+      const title = box.querySelector('#pub-title').value.trim().slice(0, R.MAX_TITLE);
+      const note = box.querySelector('#pub-note').value.trim().slice(0, R.MAX_NOTE);
+      const visibility = box.querySelector('#pub-vis').value;
+      await a.client.update('chronicles', `id=eq.${encodeURIComponent(id)}`, { title, note, visibility });
+      box.innerHTML = '<p style="margin:0">📜 Crónica publicada en el Consejo.</p>';
+    } catch (err) {
+      toast(err.message);
+      e.target.disabled = false;
+    }
+  });
+}

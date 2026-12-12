@@ -1,0 +1,130 @@
+// Pure rules for the social layer. Safety rules mirror the database (supabase/migrations).
+// Design: Fasting/red-social-ayuno.md, Fasting/backend-social.md.
+
+const HOUR = 3600000;
+
+export const CAP_HOURS = 16; // the game never counts more than 16 h
+export const NO_SHARE_HOURS = 48; // fasts of 48 h or more are never shared
+export const MAX_DAMAGE = 45; // server cap per fast
+export const MAX_TITLE = 80;
+export const MAX_NOTE = 280;
+export const MAX_COMMENT = 280;
+export const DAYS_EDITABLE = 2; // server refuses fasts older than 2 days
+
+export const VISIBILITY = {
+  friends: 'Amigos',
+  guild: 'Gremio',
+  circles: 'Amigos y gremio',
+  private: 'Solo yo',
+};
+
+// Local calendar day (YYYY-MM-DD) of a timestamp, in the device time zone.
+export function localDay(ms) {
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export const fastHours = (fast) => Math.max(0, (fast.end - fast.start) / HOUR);
+
+// Can this finished fast go to the social layer at all?
+export function shareCheck(fast, now = Date.now()) {
+  const hours = fastHours(fast);
+  if (hours >= NO_SHARE_HOURS) return { ok: false, reason: 'ayuno_48h' };
+  if (now - fast.end > (DAYS_EDITABLE + 1) * 24 * HOUR) return { ok: false, reason: 'fecha_invalida' };
+  return { ok: true, hours };
+}
+
+// Payload for the record_fast RPC. Exact hours are sent only so the server can refuse ≥48 h;
+// they are never stored. Damage comes from the game layer and is clamped to the server cap.
+export function fastPayload(fast, { damage = 0, publish = true, title = '', note = '', visibility = 'friends' } = {}) {
+  const check = shareCheck(fast);
+  if (!check.ok) throw new SocialError(check.reason);
+  const hours = Math.round(check.hours * 100) / 100;
+  return {
+    p_client_fast_id: String(fast.id).slice(0, 64),
+    p_fast_day: localDay(fast.end),
+    p_hours: hours,
+    p_goal_met: Math.min(hours, CAP_HOURS) >= Math.min(fast.targetHours, CAP_HOURS),
+    p_damage: Math.min(MAX_DAMAGE, Math.max(0, Math.round(Number(damage) * 100) / 100 || 0)),
+    p_publish: Boolean(publish),
+    p_title: String(title).trim().slice(0, MAX_TITLE),
+    p_note: String(note).trim().slice(0, MAX_NOTE),
+    p_visibility: VISIBILITY[visibility] ? visibility : 'friends',
+  };
+}
+
+export const HANDLE_RE = /^[a-z0-9_]{3,20}$/;
+export function cleanHandle(s) {
+  return String(s ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9_]/g, '')
+    .slice(0, 20);
+}
+
+// Error codes raised by the database → messages for people.
+export const MESSAGES = {
+  ayuno_48h: 'Los ayunos de 48 h o más no se publican ni cuentan para el juego. Hazlos solo con supervisión médica.',
+  texto_bloqueado: 'Este texto no se puede publicar. Si el ayuno o la comida te están haciendo daño, busca apoyo.',
+  dano_invalido: 'No se pudo registrar este ayuno.',
+  fecha_invalida: 'Solo se pueden publicar ayunos de los últimos 2 días.',
+  horas_invalidas: 'No se pudo registrar este ayuno.',
+  limite_dia: 'Ya publicaste 3 ayunos este día.',
+  limite_animos: 'Llegaste al límite de ánimos de hoy.',
+  limite_comentarios: 'Llegaste al límite de comentarios de hoy.',
+  animo_propio: 'No puedes darte ánimo a ti mismo.',
+  codigo_no_existe: 'Ese código no existe.',
+  codigo_propio: 'Ese es tu propio código.',
+  sin_solicitud: 'No hay solicitud pendiente.',
+  gremio_lleno: 'Ese gremio ya tiene 12 miembros.',
+  maximo_gremios: 'Puedes estar en 3 gremios como máximo.',
+  solo_lider: 'Solo quien lidera el gremio puede hacer esto.',
+  no_miembro: 'No eres parte de ese gremio.',
+  sin_perfil: 'Primero crea tu perfil.',
+  sin_sesion: 'Tu sesión terminó. Entra de nuevo.',
+  bloqueo_propio: 'No puedes bloquearte a ti mismo.',
+  handle_tomado: 'Ese nombre de usuario ya está en uso.',
+  red: 'Sin conexión. Inténtalo más tarde.',
+  desconocido: 'Algo salió mal. Inténtalo más tarde.',
+};
+
+export class SocialError extends Error {
+  constructor(code, detail) {
+    super(MESSAGES[code] ?? MESSAGES.desconocido);
+    this.code = MESSAGES[code] ? code : 'desconocido';
+    this.detail = detail;
+  }
+}
+
+// Map a PostgREST / GoTrue error body to a SocialError.
+export function toSocialError(status, body) {
+  const msg = String(body?.message ?? body?.msg ?? body?.error_description ?? body?.error ?? '');
+  if (MESSAGES[msg]) return new SocialError(msg);
+  if (body?.code === '23505' && /handle/.test(msg + (body?.details ?? ''))) return new SocialError('handle_tomado');
+  if (status === 401 || /JWT expired/i.test(msg)) return new SocialError('sin_sesion', msg);
+  return new SocialError('desconocido', `${status} ${msg}`.trim());
+}
+
+// «Leyenda de la Vela» label for a row of legend_board.
+export function legendLabel(row) {
+  if (!row || !row.days) return 'Aún sin días cumplidos en 4 semanas';
+  const d = row.days === 1 ? '1 día cumplido' : `${row.days} días cumplidos`;
+  return row.is_legend ? `Leyenda de la Vela · ${d}` : d;
+}
+
+// Boss bar for guild_week rows (all rows share the boss columns).
+export function bossProgress(rows) {
+  const r = rows?.[0];
+  if (!r || !r.max_hp) return { maxHp: 0, dealt: 0, left: 0, ratio: 0, defeated: false, bossKey: null };
+  const dealt = Number(r.damage_total) || 0;
+  return {
+    bossKey: r.boss_key,
+    maxHp: r.max_hp,
+    dealt,
+    left: Math.max(0, Math.round((r.max_hp - dealt) * 100) / 100),
+    ratio: Math.min(1, dealt / r.max_hp),
+    defeated: Boolean(r.defeated_at),
+  };
+}

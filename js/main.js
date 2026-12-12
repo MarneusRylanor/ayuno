@@ -13,6 +13,7 @@ import * as realm from './ui/realm.js';
 import { shareSheet } from './ui/share.js';
 import { playLuz } from './ui/games/luz.js';
 import { canPlayLuz, recordLuz } from './core/minigames.js';
+import * as social from './ui/social-ui.js';
 
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet-root');
@@ -424,7 +425,8 @@ function viewRealmTab() {
     return `<section class="view"><header class="topbar"><div><h1 class="epic">Reino</h1></div></header>
       <div class="card"><p>Completa la encuesta para crear a tu Velador.</p><button class="cta start" id="survey-btn">Crear personaje</button></div></section>`;
   }
-  return realm.viewRealm(state, game());
+  // Social entry card goes at the end of the Reino view.
+  return realm.viewRealm(state, game()).replace(/<\/section>\s*$/, `${social.entryCard()}</section>`);
 }
 
 // ---------- render ----------
@@ -619,6 +621,7 @@ function celebrate(fast, badgesBefore, gBefore = null) {
       <div class="big-num">${esc(formatHoursShort(h))}</div>
       <p class="muted">${ok ? `Racha: ${streak} ${streak === 1 ? 'día' : 'días'} 🔥` : 'Cada hora cuenta. Retirada a tiempo: el Fuego del Campamento te espera.'}</p>
       ${gAfter ? realm.battleResult(gBefore, gAfter, fast.id) : ''}
+      ${social.publishBlock(fast, gAfter?.scores.get(fast.id)?.damage ?? 0)}
       ${newBadges.map((b) => `<div class="chip" style="margin:4px">${b.icon} Nueva insignia: ${esc(b.title)}</div>`).join('')}
       <div class="card" style="text-align:left;margin-top:16px"><h2>Al romper el ayuno</h2><p style="margin:0">${esc(h >= 24 ? BREAK_FAST_TIPS.long : BREAK_FAST_TIPS.daily)}</p></div>
       <div class="actions"><button class="cta start" data-close>Listo</button></div>
@@ -630,6 +633,7 @@ function celebrate(fast, badgesBefore, gBefore = null) {
           await close();
           shareSheet(ctx(), game(), { kind: 'boss' });
         });
+        social.bindPublish(sheet, fast, gAfter?.scores.get(fast.id)?.damage ?? 0, toast);
       },
     },
   );
@@ -808,6 +812,7 @@ function bind() {
     });
   });
   $('#rank-btn')?.addEventListener('click', () => realm.rankSheet(ctx()));
+  $('#social-btn')?.addEventListener('click', () => social.openSocial(ctx(), game()));
   $('#rank-offer')?.addEventListener('click', () => realm.readyCheckSheet(ctx(), game().rankOffer));
   $('#skip-boss')?.addEventListener('click', () => commit({ ...state, game: skipRetiredBoss(state.game) }));
   $('#rest-btn')?.addEventListener('click', () => {
