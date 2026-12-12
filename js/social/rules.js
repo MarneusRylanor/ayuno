@@ -74,8 +74,14 @@ export const MESSAGES = {
   limite_dia: 'Ya publicaste 3 ayunos este día.',
   limite_animos: 'Llegaste al límite de ánimos de hoy.',
   limite_comentarios: 'Llegaste al límite de comentarios de hoy.',
-  animo_propio: 'No puedes darte ánimo a ti mismo.',
+  animo_propio: 'No puedes darte ánimo tú.',
   sin_vela: 'Esa vela ya no está encendida.',
+  cuenta_suspendida: 'Tu cuenta está suspendida por romper las reglas de El Gran Consejo. Puedes leer, pero no publicar.',
+  ya_reportado: 'Ya reportaste esto. Gracias.',
+  reporte_propio: 'No puedes reportar lo tuyo. Puedes borrarlo.',
+  limite_reportes: 'Llegaste al límite de reportes de hoy.',
+  no_encontrado: 'Ya no está disponible.',
+  solo_moderador: 'Solo para moderación.',
   brasa_enviada: 'Ya le mandaste una brasa. Podrás mandar otra en unas horas.',
   codigo_no_existe: 'Ese código no existe.',
   codigo_propio: 'Ese es tu propio código.',
@@ -86,7 +92,7 @@ export const MESSAGES = {
   no_miembro: 'No eres parte de ese gremio.',
   sin_perfil: 'Primero crea tu perfil.',
   sin_sesion: 'Tu sesión terminó. Entra de nuevo.',
-  bloqueo_propio: 'No puedes bloquearte a ti mismo.',
+  bloqueo_propio: 'No puedes bloquearte tú.',
   handle_tomado: 'Ese nombre de usuario ya está en uso.',
   red: 'Sin conexión. Inténtalo más tarde.',
   desconocido: 'Algo salió mal. Inténtalo más tarde.',
@@ -133,7 +139,7 @@ export function bossProgress(rows) {
 
 // «Velas encendidas»: preset nudges («brasas»). Index = embers.kind on the server (0–5). No health claims.
 export const EMBERS = [
-  { icon: '🔥', text: '¡Arde, Velador!' },
+  { icon: '🔥', text: '¡Arde, Velador/a!' },
   { icon: '🛡️', text: 'La Orden vela contigo.' },
   { icon: '🌅', text: 'Ya viene el alba.' },
   { icon: '⚔️', text: 'Hoy la Niebla no gana.' },
@@ -170,3 +176,36 @@ export function vigilEndedCompleted(prevKey, nowMs = Date.now()) {
   if (!start || !target) return false;
   return (nowMs - start) / 36e5 >= target;
 }
+
+// Gendered titles: 'Tejedor/a de Brasas' -> 'Tejedor de Brasas' (male) or 'Tejedora de Brasas' (female);
+// 'Escudero/a' -> 'Escudero' / 'Escudera'. Unknown gender keeps the text as is.
+export const GENDERS = ['male', 'female'];
+export function gendered(text, gender) {
+  if (!GENDERS.includes(gender)) return String(text ?? '');
+  return String(text ?? '').replace(/(\p{L}+)\/a\b/gu, (_, w) => {
+    if (gender === 'male') return w;
+    return /o$/.test(w) ? `${w.slice(0, -1)}a` : `${w}a`;
+  });
+}
+
+// Local survey value -> profile gender shared with the Council ('male' | 'female' | null).
+export const genderFromSex = (sex) => (GENDERS.includes(sex) ? sex : null);
+
+// Community rules of «El Gran Consejo». Shown before joining and in Perfil.
+export const COMMUNITY_RULES = [
+  'Respeto. Nada de insultos, burlas sobre el cuerpo, acoso ni odio.',
+  'Nada que empuje a ayunar de más: no retes ni presumas ayunos extremos ni des trucos para aguantar sin comer.',
+  'No des consejos médicos ni vendas productos o «curas».',
+  'Cuida la privacidad: no publiques datos ni fotos de otras personas.',
+  'Solo mayores de 18 años.',
+  'Si algo te preocupa, repórtalo. Lo que reciben 3 personas se oculta hasta que moderación lo revise.',
+];
+export const RULES_CONSEQUENCES =
+  'Quien rompe las reglas puede perder lo que publicó y su cuenta puede quedar suspendida por un tiempo o para siempre.';
+export const REPORT_REASONS = [
+  'Insulto o acoso',
+  'Empuja a ayunar de más',
+  'Consejo médico o venta',
+  'Datos de otra persona',
+  'Otro',
+];

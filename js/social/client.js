@@ -142,7 +142,7 @@ export function socialApi(client) {
       const rows = await client.select('profiles', `select=*&id=${eq(client.userId)}`);
       return rows?.[0] ?? null;
     },
-    createProfile: ({ handle, displayName, heroClass = 'brasas', rank = 'aprendiz', timezone }) => {
+    createProfile: ({ handle, displayName, heroClass = 'brasas', rank = 'aprendiz', gender = null, timezone }) => {
       const at = new Date().toISOString();
       return client.insert('profiles', {
         id: client.userId,
@@ -150,6 +150,7 @@ export function socialApi(client) {
         display_name: displayName,
         hero_class: heroClass,
         rank,
+        gender,
         timezone: timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Mexico_City',
         adult_confirmed_at: at,
         safety_ack_at: at,
@@ -159,8 +160,8 @@ export function socialApi(client) {
     feed: (limit = 30) =>
       client.select(
         'chronicles',
-        `select=id,author,fast_day,goal_met,damage,hero_class,title,note,visibility,created_at,` +
-          `profiles(handle,display_name),cheers(user_id),comments(id,author,body,created_at)` +
+        `select=id,author,fast_day,goal_met,damage,hero_class,title,note,visibility,created_at,hidden_at,` +
+          `profiles(handle,display_name,gender),cheers(user_id),comments(id,author,body,created_at,hidden_at)` +
           `&order=created_at.desc&limit=${limit}`,
       ),
     recordFast: (payload) => client.rpc('record_fast', payload),
@@ -188,6 +189,10 @@ export function socialApi(client) {
     sendEmber: (to, kind) => client.rpc('send_ember', { p_to: to, p_kind: kind }),
     myEmbers: () => client.rpc('my_embers'),
     markEmbersSeen: () => client.rpc('mark_embers_seen'),
+    amModerator: () => client.rpc('am_moderator'),
+    modQueue: () => client.rpc('mod_queue'),
+    modResolve: (item, action) => client.rpc('mod_resolve', { p_item: item, p_action: action }),
+    modSuspend: (user, days) => client.rpc('mod_suspend', { p_user: user, p_days: days }),
     deleteAccount: async () => {
       await client.rpc('delete_my_account');
       await client.signOut();

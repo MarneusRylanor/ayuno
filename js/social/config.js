@@ -1,4 +1,4 @@
-// Supabase project for the social layer («Consejo de la Vela»).
+// Supabase project for the social layer («El Gran Consejo»).
 // The publishable key is public by design: Row Level Security protects the data.
 // Never put the service_role / secret key or the database password here.
 export const SUPABASE_URL = 'https://ykfxbhhwvboofbzkmgpe.supabase.co';

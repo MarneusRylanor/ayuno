@@ -990,7 +990,7 @@ document.addEventListener('visibilitychange', () => {
 social.syncVigil(state.active);
 social.handleAuthRedirect().then((ok) => {
   if (!ok) return;
-  toast('Sesión iniciada en el Consejo de la Vela.');
+  toast('Sesión iniciada en El Gran Consejo.');
   social.openSocial(ctx(), game());
 });
 if (state.active) goalNotified = Date.now() - state.active.start >= state.active.targetHours * HOUR;

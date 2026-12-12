@@ -480,7 +480,7 @@ body.no-scroll { overflow: hidden; }
 .fj-tile.pop { animation: pop 260ms var(--spring) both; }
 @keyframes tileIn { from { transform: scale(0.6); opacity: 0; } }
 @keyframes pop { 50% { transform: scale(1.15); } }
-/* ---------- Consejo de la Vela (social) ---------- */
+/* ---------- El Gran Consejo (social) ---------- */
 .social-entry { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; margin-top: 16px; cursor: pointer; }
 .soc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .soc-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 6px 0 14px; }
@@ -624,3 +624,10 @@ html[data-vt-dir="back"]::view-transition-new(root) { animation-name: vtInLeft; 
   .guardian .g-portrait::after { animation: none !important; }
   .tab-pill[data-ready] { transition: none; }
 }
+
+/* Moderation */
+.soc-rules summary { cursor: pointer; }
+.soc-rules ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.soc-hidden { color: var(--amber); }
+.soc-flag { color: var(--muted); font-size: 14px; padding: 2px 6px; }
+.mod-item { border-color: color-mix(in srgb, var(--alert) 35%, transparent); }

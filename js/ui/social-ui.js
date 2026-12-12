@@ -1,4 +1,4 @@
-// «Consejo de la Vela»: social layer UI (friends, feed, cheers, guilds, legend board).
+// «El Gran Consejo»: social layer UI (friends, feed, cheers, guilds, legend board).
 // Logic: social/rules.js and social/client.js. Server: supabase/migrations. Design: Fasting/red-social-ayuno.md.
 // Weight, body data, health answers and exact hours never leave the phone.
 import * as config from '../social/config.js';
@@ -87,7 +87,7 @@ const treeIndex = (defeated) => Math.max(0, G.TREE_STAGES.indexOf(G.TREE_STAGES.
 export function entryCard() {
   return `<button class="card social-entry" id="social-btn">
     <div class="ro-i">🕯️</div>
-    <div><b>Consejo de la Vela</b><div class="small muted">Amigos, gremios y crónicas. Se comparte tu historia, nunca tu peso ni tus horas.</div></div>
+    <div><b>El Gran Consejo</b><div class="small muted">Amigos, gremios y crónicas. Se comparte tu historia, nunca tu peso ni tus horas.</div></div>
   </button>`;
 }
 
@@ -126,7 +126,7 @@ export function openSocial(ctx, derived) {
           } catch (err) {
             fail(err);
             if (!a.client.isSignedIn()) return renderGate();
-            return show(`<h2>Consejo de la Vela</h2><p class="muted">${esc(err.message)}</p><div class="actions"><button class="btn" data-close>Cerrar</button></div>`);
+            return show(`<h2>El Gran Consejo</h2><p class="muted">${esc(err.message)}</p><div class="actions"><button class="btn" data-close>Cerrar</button></div>`);
           }
         }
         if (!ui.profile) return renderCreateProfile();
@@ -141,6 +141,7 @@ export function openSocial(ctx, derived) {
         const patch = {
           hero_class: derived.classId,
           rank: derived.rankId,
+          gender: R.genderFromSex(ctx.state?.profile?.sex),
           power: Math.max(ui.profile.power ?? 0, derived.power),
           tree_stage: Math.max(ui.profile.tree_stage ?? 0, treeIndex(derived.defeated)),
           bosses_defeated: Math.max(ui.profile.bosses_defeated ?? 0, derived.defeated),
@@ -176,8 +177,8 @@ export function openSocial(ctx, derived) {
           });
           return;
         }
-        show(`<h2>Consejo de la Vela</h2>
-          <p class="muted">Comparte la historia de tu Velador con amigos y gremios. Aquí nadie compite por horas: solo cuenta la constancia.</p>
+        show(`<h2>El Gran Consejo</h2>
+          <p class="muted">Comparte la historia de tu personaje con amigos y gremios. Aquí nadie compite por horas: solo cuenta la constancia.</p>
           <div class="card soc-safety">
             <b>Antes de entrar</b>
             <p class="small" style="margin:6px 0">No ayunes sin tu médico si te aplica algo de esto:</p>
@@ -192,8 +193,9 @@ export function openSocial(ctx, derived) {
               <li>Puedes borrar tu cuenta social cuando quieras.</li>
             </ul>
           </div>
+          ${rulesBlock()}
           <label class="opt"><input type="checkbox" id="soc-adult"><span class="opt-body"><b>Tengo 18 años o más</b></span><span class="opt-mark"></span></label>
-          <label class="opt"><input type="checkbox" id="soc-ack"><span class="opt-body"><b>Leí quién no debe ayunar sin médico y las señales para detenerme</b></span><span class="opt-mark"></span></label>
+          <label class="opt"><input type="checkbox" id="soc-ack"><span class="opt-body"><b>Leí quién no debe ayunar sin médico, las señales para detenerme y las reglas</b></span><span class="opt-mark"></span></label>
           <label class="field" for="soc-email">Correo</label>
           <input class="input" style="width:100%" id="soc-email" type="email" autocomplete="email" placeholder="tu@correo.com" value="${esc(ui.email)}">
           <div class="actions"><button class="btn primary" id="soc-send" disabled>Enviar código</button><button class="btn" data-close>Ahora no</button></div>`);
@@ -215,7 +217,7 @@ export function openSocial(ctx, derived) {
 
       // ---- Create profile ----
       function renderCreateProfile() {
-        show(`<h2>Tu Velador en el Consejo</h2>
+        show(`<h2>Tu personaje en el Consejo</h2>
           <p class="muted">Tu clase, rango y Poder salen del juego. Elige cómo te verán.</p>
           <label class="field" for="soc-name">Nombre visible</label>
           <input class="input" style="width:100%" id="soc-name" maxlength="40" placeholder="Ana la Valiente">
@@ -235,6 +237,7 @@ export function openSocial(ctx, derived) {
               displayName: name,
               heroClass: derived?.classId ?? 'brasas',
               rank: derived?.rankId ?? 'aprendiz',
+              gender: R.genderFromSex(ctx.state?.profile?.sex),
             });
             ui.profile = rows?.[0] ?? (await getApi().myProfile());
             await render();
@@ -245,7 +248,7 @@ export function openSocial(ctx, derived) {
       // ---- Main tabs ----
       async function renderMain() {
         const tabs = { feed: 'Muro', vigils: 'Velas', friends: 'Amigos', guilds: 'Gremios', me: 'Perfil' };
-        show(`<div class="soc-head"><h2>Consejo de la Vela</h2><span class="chip">${classLabel(ui.profile.hero_class)}</span></div>
+        show(`<div class="soc-head"><h2>El Gran Consejo</h2><span class="chip">${classLabel(ui.profile.hero_class, ui.profile.gender)}</span></div>
           <div class="seg soc-tabs" role="tablist">${Object.entries(tabs)
             .map(([k, v]) => `<button role="tab" class="btn ${ui.tab === k ? 'primary' : ''}" data-tab="${k}" aria-selected="${ui.tab === k}">${v}</button>`)
             .join('')}</div>
@@ -262,6 +265,7 @@ export function openSocial(ctx, derived) {
         try {
           if (ui.tab === 'feed') await renderFeed(body);
           else if (ui.tab === 'vigils') await renderVigils(body);
+          else if (ui.tab === 'mod') await renderMod(body);
           else if (ui.tab === 'friends') await renderFriends(body);
           else if (ui.tab === 'guilds') await renderGuilds(body);
           else renderMe(body);
@@ -302,6 +306,26 @@ export function openSocial(ctx, derived) {
           }),
         );
         body.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => moreMenu(b.dataset.more, b.dataset.author, b.dataset.own === '1')));
+        body.querySelectorAll('[data-repc]').forEach((b) => b.addEventListener('click', () => reportMenu({ commentId: b.dataset.repc })));
+      }
+
+      function reportMenu(target) {
+        const body = root.querySelector('#soc-body');
+        body.querySelector('.soc-menu')?.remove();
+        body.insertAdjacentHTML(
+          'afterbegin',
+          `<div class="card soc-menu"><b>¿Por qué lo reportas?</b>${R.REPORT_REASONS.map((r) => `<button class="btn block" data-reason="${esc(r)}">${esc(r)}</button>`).join('')}<button class="btn block" id="r-x">Cancelar</button></div>`,
+        );
+        body.querySelector('#r-x').addEventListener('click', renderMain);
+        body.querySelectorAll('[data-reason]').forEach((b) =>
+          b.addEventListener('click', () =>
+            run(async () => {
+              await getApi().report({ ...target, reason: b.dataset.reason });
+              ctx.toast('Gracias. Moderación lo revisará.');
+              await renderMain();
+            }),
+          ),
+        );
       }
 
       function moreMenu(chronicleId, author, own) {
@@ -321,17 +345,11 @@ export function openSocial(ctx, derived) {
             await renderMain();
           }),
         );
-        body.querySelector('#m-rep')?.addEventListener('click', () =>
-          run(async () => {
-            await getApi().report({ chronicleId, reason: 'Contenido inapropiado o peligroso' });
-            ctx.toast('Gracias. Lo revisaremos.');
-            await renderMain();
-          }),
-        );
+        body.querySelector('#m-rep')?.addEventListener('click', () => reportMenu({ chronicleId }));
         body.querySelector('#m-block')?.addEventListener('click', () =>
           run(async () => {
             await getApi().block(author);
-            ctx.toast('Bloqueado. Ya no verán nada del otro.');
+            ctx.toast('Listo: ya no verán nada uno del otro.');
             await renderMain();
           }),
         );
@@ -347,7 +365,7 @@ export function openSocial(ctx, derived) {
             .slice(0, 5)
             .map((e) => {
               const m = R.EMBERS[e.kind] ?? R.EMBERS[0];
-              return `<div class="row"><span style="font-size:22px">${m.icon}</span><div style="flex:1"><b>${esc(e.display_name)}</b> te manda una brasa<div class="small">${esc(m.text)}</div></div></div>`;
+              return `<div class="row"><span style="font-size:22px">${m.icon}</span><div style="flex:1"><b>${esc(e.display_name)}</b> te manda una brasa<div class="small">${esc(R.gendered(m.text, ui.profile?.gender))}</div></div></div>`;
             })
             .join('')}${rows.length > 5 ? `<div class="small muted">y ${rows.length - 5} más</div>` : ''}</div>`;
           await getApi().markEmbersSeen();
@@ -398,7 +416,7 @@ export function openSocial(ctx, derived) {
             ${
               r.ember_sent
                 ? '<div class="small muted" style="margin-top:6px">Brasa enviada 🔥</div>'
-                : `<div class="vigil-embers">${opts.map((k) => `<button class="ember-chip" data-ember="${k}" data-to="${esc(r.user_id)}" title="${esc(R.EMBERS[k].text)}">${R.EMBERS[k].icon} ${esc(R.EMBERS[k].text)}</button>`).join('')}</div>`
+                : `<div class="vigil-embers">${opts.map((k) => `<button class="ember-chip" data-ember="${k}" data-to="${esc(r.user_id)}" title="${esc(R.gendered(R.EMBERS[k].text, r.gender))}">${R.EMBERS[k].icon} ${esc(R.gendered(R.EMBERS[k].text, r.gender))}</button>`).join('')}</div>`
             }
           </div>`;
         };
@@ -417,6 +435,65 @@ export function openSocial(ctx, derived) {
               await renderMain();
             }),
           ),
+        );
+      }
+
+      // Moderator panel: open reports grouped by item.
+      async function renderMod(body) {
+        const a = getApi();
+        const rows = await a.modQueue();
+        const until = (t) => (t && new Date(t) > new Date() ? new Date(t).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : null);
+        body.innerHTML = `
+          <div class="section-title">Moderación · ${rows.length} pendiente${rows.length === 1 ? '' : 's'}</div>
+          ${
+            rows.length
+              ? rows
+                  .map((r) => {
+                    const sus = until(r.author_suspended_until);
+                    return `<div class="card mod-item">
+                <div class="small muted">${r.item_type === 'comentario' ? 'Comentario' : 'Crónica'} de <b>${esc(r.author_name)}</b> @${esc(r.author_handle)} · ${r.reports} reporte${r.reports === 1 ? '' : 's'}${r.hidden ? ' · oculto' : ''}${sus ? ` · suspendido hasta ${esc(sus)}` : ''}</div>
+                <p style="margin:6px 0">${esc(r.body)}</p>
+                <div class="small muted">Motivos: ${esc((r.reasons ?? []).join(', '))}</div>
+                <div class="vigil-embers">
+                  <button class="ember-chip" data-mod="hide" data-item="${esc(r.item_id)}">Ocultar</button>
+                  <button class="ember-chip" data-mod="restore" data-item="${esc(r.item_id)}">Mostrar de nuevo</button>
+                  ${
+                    sus
+                      ? `<button class="ember-chip" data-sus="0" data-user="${esc(r.author_id)}">Quitar suspensión</button>`
+                      : `<button class="ember-chip" data-sus="7" data-user="${esc(r.author_id)}">Suspender 7 días</button><button class="ember-chip" data-sus="3650" data-user="${esc(r.author_id)}">Suspender para siempre</button>`
+                  }
+                </div></div>`;
+                  })
+                  .join('')
+              : '<div class="empty">No hay reportes pendientes.</div>'
+          }
+          <button class="btn block" id="mod-back">Volver a Perfil</button>`;
+        body.querySelector('#mod-back').addEventListener('click', () => {
+          ui.tab = 'me';
+          renderMain();
+        });
+        body.querySelectorAll('[data-mod]').forEach((b) =>
+          b.addEventListener('click', () =>
+            run(async () => {
+              await a.modResolve(b.dataset.item, b.dataset.mod);
+              ctx.toast(b.dataset.mod === 'hide' ? 'Oculto.' : 'Visible de nuevo.');
+              await renderMain();
+            }),
+          ),
+        );
+        body.querySelectorAll('[data-sus]').forEach((b) =>
+          b.addEventListener('click', () => {
+            if (b.dataset.confirm !== '1') {
+              b.dataset.confirm = '1';
+              b.textContent = '¿Confirmas?';
+              return;
+            }
+            run(async () => {
+              await a.modSuspend(b.dataset.user, Number(b.dataset.sus));
+              ctx.toast(b.dataset.sus === '0' ? 'Suspensión quitada.' : 'Cuenta suspendida.');
+              await renderMain();
+            });
+          }),
         );
       }
 
@@ -441,7 +518,7 @@ export function openSocial(ctx, derived) {
           ${friends.length ? friends.map(friendRow).join('') : '<div class="empty">Comparte tu código para sumar amigos.</div>'}
           ${outgoing.length ? `<div class="section-title">Enviadas</div>${outgoing.map((f) => `<div class="card small">@${esc(f.handle)} · pendiente</div>`).join('')}` : ''}`;
         body.querySelector('#f-share').addEventListener('click', () =>
-          shareText(`Únete a mi Consejo de la Vela en Fastheim. Mi código de amistad: ${ui.profile.friend_code}`),
+          shareText(`Únete a El Gran Consejo de Fastheim. Mi código de amistad: ${ui.profile.friend_code}`),
         );
         body.querySelector('#f-add').addEventListener('click', () =>
           run(async () => {
@@ -507,7 +584,7 @@ export function openSocial(ctx, derived) {
         body.querySelector('#g-join').addEventListener('click', () =>
           run(async () => {
             await a.joinGuild(body.querySelector('#g-code').value.trim());
-            ctx.toast('¡Bienvenido al gremio!');
+            ctx.toast(R.gendered('¡Bienvenido/a al gremio!', ui.profile?.gender));
             await renderMain();
           }),
         );
@@ -526,7 +603,7 @@ export function openSocial(ctx, derived) {
           b.addEventListener('click', () => {
             if (b.dataset.confirm !== '1') {
               b.dataset.confirm = '1';
-              b.textContent = '¿Seguro?';
+              b.textContent = '¿Confirmas?';
               return;
             }
             run(async () => {
@@ -556,6 +633,8 @@ export function openSocial(ctx, derived) {
           <div class="card small" style="margin-top:14px">
             Nunca se comparten: peso, medidas, respuestas de salud ni horas exactas. Los ayunos de 48 h o más no se publican.
           </div>
+          ${rulesBlock()}
+          <div id="me-mod"></div>
           <div class="actions">
             <button class="btn" id="me-out">Cerrar sesión</button>
             <button class="btn danger" id="me-del">Borrar mi cuenta social</button>
@@ -581,6 +660,18 @@ export function openSocial(ctx, derived) {
           savePrefs({ visibility: e.target.value });
           ctx.toast('Guardado.');
         });
+        getApi()
+          .amModerator()
+          .then((isMod) => {
+            const box = body.querySelector('#me-mod');
+            if (!isMod || !box) return;
+            box.innerHTML = '<button class="btn block" id="me-modbtn">🛡️ Moderación</button>';
+            box.querySelector('#me-modbtn').addEventListener('click', () => {
+              ui.tab = 'mod';
+              renderMain();
+            });
+          })
+          .catch(() => {});
         body.querySelector('#me-out').addEventListener('click', () =>
           run(async () => {
             await getApi().client.signOut();
@@ -612,7 +703,7 @@ export function openSocial(ctx, derived) {
 }
 
 function notConfigured() {
-  return `<h2>Consejo de la Vela</h2>
+  return `<h2>El Gran Consejo</h2>
     <p class="muted">La red social todavía no está conectada. Pronto podrás sumar amigos y gremios.</p>
     <div class="actions"><button class="btn" data-close>Cerrar</button></div>`;
 }
@@ -621,6 +712,12 @@ function visibilityOptions(selected) {
   return Object.entries(R.VISIBILITY)
     .map(([k, v]) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${v}</option>`)
     .join('');
+}
+
+function rulesBlock(open = false) {
+  return `<details class="card small soc-rules" ${open ? 'open' : ''}><summary><b>Reglas de El Gran Consejo</b></summary>
+    <ol>${R.COMMUNITY_RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ol>
+    <p class="muted" style="margin:6px 0 0">${esc(R.RULES_CONSEQUENCES)}</p></details>`;
 }
 
 function chronicleCard(c, me) {
@@ -637,7 +734,14 @@ function chronicleCard(c, me) {
       ${c.goal_met ? '<span class="chip">✅ Meta cumplida</span>' : '<span class="chip">🌙 Cada hora cuenta</span>'}
       <span class="chip">⚔️ ${fmt(c.damage)} de daño</span>
     </div>
-    ${comments.map((m) => `<div class="small" style="margin-top:6px"><span class="muted">💬</span> ${esc(m.body)}</div>`).join('')}
+    ${own && c.hidden_at ? '<div class="small soc-hidden" style="margin-top:8px">🕯️ En revisión: varias personas la reportaron. Por ahora solo tú la ves.</div>' : ''}
+    ${comments
+      .map(
+        (m) => `<div class="small row" style="margin-top:6px;gap:6px"><span class="muted">💬</span><span style="flex:1">${esc(m.body)}${m.hidden_at ? ' <span class="muted">(en revisión)</span>' : ''}</span>${
+          m.author !== me ? `<button class="soc-flag" aria-label="Reportar comentario" data-repc="${esc(m.id)}" data-author="${esc(m.author)}">⚑</button>` : ''
+        }</div>`,
+      )
+      .join('')}
     <div class="row" style="margin-top:10px">
       <button class="btn ${cheered ? 'primary' : ''}" data-cheer="${esc(c.id)}" data-on="${cheered ? 1 : 0}" ${own ? 'disabled' : ''}>🔥 ${(c.cheers ?? []).length || 'Ánimo'}</button>
       <form data-comment="${esc(c.id)}" class="row" style="flex:1"><input class="input" style="flex:1" maxlength="${R.MAX_COMMENT}" placeholder="Comentar"></form>
