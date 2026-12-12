@@ -2,6 +2,7 @@
 // Phase 1: tap mist fragments to gather rune stones. Phase 2: place towers of your class and hold 5 waves.
 // Losing costs nothing. Only cosmetics.
 import { ASEDIO, starsFor } from '../../core/minigames.js';
+import { t } from '../../i18n/index.js';
 
 const COLS = 7;
 const ROWS = 11;
@@ -12,10 +13,10 @@ const PATH = [
 const PATH_SET = new Set(PATH.map(([c, r]) => `${c},${r}`));
 
 const TOWERS = {
-  brasas: { icon: '🔥', name: 'Torre de fuego', range: 2.2, dmg: 6, rate: 0.8, splash: 0.9, color: '#FF8A5C' },
-  alba: { icon: '🏰', name: 'Balista', range: 3, dmg: 14, rate: 1.4, color: '#FFB547' },
-  oraculo: { icon: '🌳', name: 'Árbol sanador', range: 2.1, dmg: 2.5, rate: 0.5, slow: 0.5, color: '#3DDC97' },
-  cazador: { icon: '🏹', name: 'Arqueros', range: 2.6, dmg: 4, rate: 0.4, color: '#2EC5E8' },
+  brasas: { icon: '🔥', name: t('Torre de fuego'), range: 2.2, dmg: 6, rate: 0.8, splash: 0.9, color: '#FF8A5C' },
+  alba: { icon: '🏰', name: t('Balista'), range: 3, dmg: 14, rate: 1.4, color: '#FFB547' },
+  oraculo: { icon: '🌳', name: t('Árbol sanador'), range: 2.1, dmg: 2.5, rate: 0.5, slow: 0.5, color: '#3DDC97' },
+  cazador: { icon: '🏹', name: t('Arqueros'), range: 2.6, dmg: 4, rate: 0.4, color: '#2EC5E8' },
 };
 const CAMP_MAX = 10;
 const GATHER_SECONDS = 20;
@@ -33,10 +34,10 @@ export function playAsedio({ classParts = ['brasas'], freeTowers = 0, onStop, on
     </div>
     <div class="game-bottom" id="as-bottom"></div>
     <div class="game-intro" id="as-intro">
-      <div class="epic" style="font-size:28px">Asedio de la Niebla</div>
-      <p>1. Toca los fragmentos de niebla para juntar piedras de runa (20 s).<br>2. Coloca torres junto al camino y resiste 5 oleadas.</p>
-      <p class="small">${freeTowers ? `Tus horas de la semana te regalan ${freeTowers} ${freeTowers === 1 ? 'torre' : 'torres'}.` : 'Ayuna esta semana para empezar con torres gratis.'}</p>
-      <button class="cta start" id="as-go">A las murallas</button>
+      <div class="epic" style="font-size:28px">${t`Asedio de la Niebla`}</div>
+      <p>${t`1. Toca los fragmentos de niebla para juntar piedras de runa (20 s).<br>2. Coloca torres junto al camino y resiste 5 oleadas.`}</p>
+      <p class="small">${freeTowers ? t`Tus horas de la semana te regalan ${freeTowers} ${freeTowers === 1 ? t('torre') : t('torres')}.` : t('Ayuna esta semana para empezar con torres gratis.')}</p>
+      <button class="cta start" id="as-go">${t`A las murallas`}</button>
     </div>`;
   document.body.appendChild(root);
   document.body.classList.add('no-scroll');
@@ -82,13 +83,13 @@ export function playAsedio({ classParts = ['brasas'], freeTowers = 0, onStop, on
   const hud = () => {
     root.querySelector('#as-a').textContent = `🪨 ${stones}${credits ? ` · 🎁 ${credits}` : ''}`;
     root.querySelector('#as-b').textContent = `🔥 ${camp}`;
-    root.querySelector('#as-c').textContent = phase === 'gather' ? `⏳ ${Math.ceil(gatherLeft)}` : phase === 'intro' ? '' : `Oleada ${Math.max(wave, 1)}/${ASEDIO.waves}`;
+    root.querySelector('#as-c').textContent = phase === 'gather' ? `⏳ ${Math.ceil(gatherLeft)}` : phase === 'intro' ? '' : t`Oleada ${Math.max(wave, 1)}/${ASEDIO.waves}`;
   };
   const bottom = () => {
     const b = root.querySelector('#as-bottom');
     if (phase === 'build' || phase === 'waves') {
       b.innerHTML = `${types.length > 1 ? types.map((t, i) => `<button class="game-pill ${i === typeIdx ? 'sel' : ''}" data-t="${i}">${t.icon} ${t.name}</button>`).join('') : `<span class="game-pill">${types[0].icon} ${types[0].name} · ${ASEDIO.towerCost} 🪨</span>`}
-        ${phase === 'build' ? '<button class="cta start" id="as-wave" style="height:48px;margin-top:8px">Empezar oleada</button>' : ''}`;
+        ${phase === 'build' ? `<button class="cta start" id="as-wave" style="height:48px;margin-top:8px">${t`Empezar oleada`}</button>` : ''}`;
       b.querySelectorAll('[data-t]').forEach((x) => x.addEventListener('click', () => { typeIdx = Number(x.dataset.t); bottom(); }));
       b.querySelector('#as-wave')?.addEventListener('click', startWave);
     } else b.innerHTML = '';

@@ -1,6 +1,7 @@
 // Council of the Order: knight portrait + solemn line. Text: core/guardian.js.
 import { ORDER, pickLine } from '../core/guardian.js';
 import { currentGender } from '../core/game.js';
+import { t } from '../i18n/index.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -34,7 +35,7 @@ function knightCrestSeal(crest) {
 }
 
 // Full sheet with the Council's verdict.
-export function guardianSheet(openSheet, moment, seed, vars = {}, { cta = 'Que así sea' } = {}) {
+export function guardianSheet(openSheet, moment, seed, vars = {}, { cta = t('Que así sea') } = {}) {
   openSheet(`<div class="celebrate">${guardianBlock(moment, seed, vars)}<div class="actions"><button class="cta start" data-close>${esc(cta)}</button></div></div>`);
 }
 

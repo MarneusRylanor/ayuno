@@ -66,11 +66,11 @@ export async function hydrateRive(root) {
       src: spec.src,
       canvas,
       artboard: spec.artboard,
-      stateMachines: spec.stateMachine ?? 'Main',
+      stateMachines: spec.stateMachine ?? /* i18n-ignore */ 'Main',
       autoplay: !reduceMotion(),
       onLoad: () => {
         entry.rive.resizeDrawingSurfaceToCanvas();
-        for (const i of entry.rive.stateMachineInputs(spec.stateMachine ?? 'Main') ?? []) entry.inputs[i.name] = i;
+        for (const i of entry.rive.stateMachineInputs(spec.stateMachine ?? /* i18n-ignore */ 'Main') ?? []) entry.inputs[i.name] = i;
         if (el.dataset.riveFasting !== undefined) riveSetOn(entry, 'fasting', el.dataset.riveFasting === 'true');
         if (el.dataset.riveEtapa !== undefined) riveSetOn(entry, 'etapa', Number(el.dataset.riveEtapa));
         el.dataset.riveLive = '1';

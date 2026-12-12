@@ -1,11 +1,18 @@
 // Offline-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'fastheim-v29';
+const VERSION = 'fastheim-v30';
 const ASSETS = [
   './',
   'index.html',
   'styles.css',
   'manifest.webmanifest',
   'js/main.js',
+  'js/i18n/index.js',
+  'js/i18n/en.js',
+  'js/i18n/fr.js',
+  'js/i18n/pt.js',
+  'js/i18n/it.js',
+  'js/i18n/de.js',
+  'js/ui/lang-ui.js',
   'js/core/store.js',
   'js/core/protocols.js',
   'js/core/phases.js',

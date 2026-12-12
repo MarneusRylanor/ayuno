@@ -1,5 +1,6 @@
 // «Forja de Runas»: 4×4 merge board, played in the eating window. Cosmetic only.
 import { RUNES, RUNE_NAMES, newBoard, addRandom, move, isStuck } from '../../core/minigames.js';
+import { t } from '../../i18n/index.js';
 
 const COLORS = ['#3a3f5c', '#FFB547', '#FF8A5C', '#FF5C7A', '#3DDC97', '#2EC5E8', '#8B7CFF', '#b3a9ff', '#ffd27a', '#7fffd4', '#ff9ec4', '#ffffff'];
 
@@ -10,9 +11,9 @@ export function playForja({ extra = 0, onFinish }) {
   root.className = 'game-screen forja';
   root.innerHTML = `
     <div class="game-hud"><div class="game-pill" id="fj-score">✦ 0</div><div class="game-pill" id="fj-best"></div>
-      <button class="game-pill" id="fj-end" style="margin-left:auto">Terminar</button></div>
-    <div class="fj-wrap"><div class="epic fj-title">Forja de Runas</div>
-      <p class="muted small fj-help">Desliza para juntar dos runas iguales en una mayor. ${extra ? `Empiezas con ${Math.min(extra, 4)} runas extra por los restos de tus jefes.` : ''}</p>
+      <button class="game-pill" id="fj-end" style="margin-left:auto">${t`Terminar`}</button></div>
+    <div class="fj-wrap"><div class="epic fj-title">${t`Forja de Runas`}</div>
+      <p class="muted small fj-help">${t`Desliza para juntar dos runas iguales en una mayor. ${extra ? t`Empiezas con ${Math.min(extra, 4)} runas extra por los restos de tus jefes.` : ''}`}</p>
       <div class="fj-board" id="fj-board"></div></div>`;
   document.body.appendChild(root);
   document.body.classList.add('no-scroll');
@@ -24,7 +25,7 @@ export function playForja({ extra = 0, onFinish }) {
       .map((v, i) => `<div class="fj-cell">${v ? `<div class="fj-tile ${merged.has(i) ? 'pop' : ''}" style="--c:${COLORS[Math.min(v, COLORS.length - 1)]}"><span>${RUNES[v - 1]}</span><small>${RUNE_NAMES[v - 1]}</small></div>` : ''}</div>`)
       .join('');
     root.querySelector('#fj-score').textContent = `✦ ${score}`;
-    root.querySelector('#fj-best').textContent = `Mejor: ${RUNE_NAMES[maxTier() - 1] ?? '—'}`;
+    root.querySelector('#fj-best').textContent = t`Mejor: ${RUNE_NAMES[maxTier() - 1] ?? '—'}`;
   };
 
   const finish = () => {

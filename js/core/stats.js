@@ -1,4 +1,5 @@
 import { HOUR, dayKey, hoursBetween } from './time.js';
+import { t } from '../i18n/index.js';
 
 // A fast record: { id, start, end, targetHours, protocolId, note? }
 export function fastHours(fast) {
@@ -72,14 +73,14 @@ export function lastDays(fasts, days = 7, nowMs = Date.now()) {
 }
 
 export const BADGES = [
-  { id: 'first', icon: '🌱', title: 'Primer paso', text: 'Completa tu primer ayuno.', test: (s) => s.completed >= 1 },
-  { id: 'streak3', icon: '🔥', title: 'Constancia', text: 'Racha de 3 días.', test: (s) => s.best >= 3 },
-  { id: 'streak7', icon: '⭐', title: 'Semana completa', text: 'Racha de 7 días.', test: (s) => s.best >= 7 },
-  { id: 'streak30', icon: '🏆', title: 'Hábito', text: 'Racha de 30 días.', test: (s) => s.best >= 30 },
-  { id: 'ten', icon: '🎯', title: 'Diez de diez', text: 'Completa 10 ayunos.', test: (s) => s.completed >= 10 },
-  { id: 'h100', icon: '⏳', title: '100 horas', text: 'Suma 100 horas de ayuno.', test: (s) => s.hours >= 100 },
-  { id: 'h500', icon: '🌙', title: '500 horas', text: 'Suma 500 horas de ayuno.', test: (s) => s.hours >= 500 },
-  { id: 'log', icon: '⚖️', title: 'Registro', text: 'Registra tu peso 7 veces.', test: (s) => s.weights >= 7 },
+  { id: 'first', icon: '🌱', title: t('Primer paso'), text: t('Completa tu primer ayuno.'), test: (s) => s.completed >= 1 },
+  { id: 'streak3', icon: '🔥', title: t('Constancia'), text: t('Racha de 3 días.'), test: (s) => s.best >= 3 },
+  { id: 'streak7', icon: '⭐', title: t('Semana completa'), text: t('Racha de 7 días.'), test: (s) => s.best >= 7 },
+  { id: 'streak30', icon: '🏆', title: t('Hábito'), text: t('Racha de 30 días.'), test: (s) => s.best >= 30 },
+  { id: 'ten', icon: '🎯', title: t('Diez de diez'), text: t('Completa 10 ayunos.'), test: (s) => s.completed >= 10 },
+  { id: 'h100', icon: '⏳', title: t('100 horas'), text: t('Suma 100 horas de ayuno.'), test: (s) => s.hours >= 100 },
+  { id: 'h500', icon: '🌙', title: t('500 horas'), text: t('Suma 500 horas de ayuno.'), test: (s) => s.hours >= 500 },
+  { id: 'log', icon: '⚖️', title: t('Registro'), text: t('Registra tu peso 7 veces.'), test: (s) => s.weights >= 7 },
 ];
 
 export function earnedBadges(fasts, weights = [], nowMs = Date.now()) {

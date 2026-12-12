@@ -1,6 +1,6 @@
 import * as store from './core/store.js';
 import { PROTOCOLS, resolveProtocol, customProtocol, needsMedicalWarning, MAX_CUSTOM_HOURS } from './core/protocols.js';
-import { PHASES, PHASE_NOTE, LABELS, phaseAt, phasesForTarget } from './core/phases.js';
+import { PHASES, PHASE_NOTE, LABELS, LABEL_NAMES, phaseAt, phasesForTarget } from './core/phases.js';
 import { HOUR, formatDuration, formatHoursShort, formatClock, formatDay, toLocalInputValue, fromLocalInputValue } from './core/time.js';
 import { progress, currentStreak, bestStreak, totals, lastDays, earnedBadges, fastHours, isCompleted } from './core/stats.js';
 import * as safety from './content/safety.js';
@@ -21,15 +21,18 @@ import * as motion from './ui/motion.js';
 import { hydrateRive, pruneRive, riveFire, riveSet } from './ui/rive.js';
 import { mountTreeLife } from './ui/tree-life.js';
 import { deeds as treeDeeds } from './core/tree-life.js';
+import { t, locale } from './i18n/index.js';
+import { langPicker, bindLangPicker, localizeShell } from './ui/lang-ui.js';
 
 const app = document.getElementById('app');
 const live = document.getElementById('live');
 const tabbar = document.querySelector('.tabbar');
 const TABS = ['timer', 'realm', 'progress', 'guide', 'me'];
-const TAB_TITLES = { timer: 'Ayuno', realm: 'Reino', progress: 'Progreso', guide: 'Guía', me: 'Perfil' };
+const TAB_TITLES = { timer: t('Ayuno'), realm: t('Reino'), progress: t('Progreso'), guide: t('Guía'), me: t('Perfil') };
 const MAX_START_AGE_HOURS = MAX_CUSTOM_HOURS; // a fast cannot start more than 7 days ago
 const sheetRoot = document.getElementById('sheet-root');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+localizeShell();
 
 let state = store.load(localStorage);
 if (state.profile && !state.game) state = store.ensureGame(state);
@@ -46,9 +49,9 @@ let openPhase = null; // phase to unfold when Guía opens from the timer
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const tagClass = (label) => label.split(' ')[0];
-const tag = (label) => `<span class="tag ${tagClass(label)}" title="${esc(LABELS[label] ?? '')}">${esc(label)}</span>`;
+const tag = (label) => `<span class="tag ${tagClass(label)}" title="${esc(LABELS[label] ?? '')}">${esc(LABEL_NAMES[label] ?? label)}</span>`;
 const sourceLine = (sources) =>
-  `<div class="src">Fuente: ${sources.map((s) => `${esc(s.ref)}${s.read === 'resumen' ? ' (leído solo en resumen)' : ''}`).join(' · ')}</div>`;
+  `<div class="src">${t`Fuente:`} ${sources.map((s) => `${esc(s.ref)}${s.read === 'resumen' ? t(' (leído solo en resumen)') : ''}`).join(' · ')}</div>`;
 
 function commit(next, { rerender = true } = {}) {
   state = next;
@@ -60,7 +63,7 @@ function commit(next, { rerender = true } = {}) {
 
 function clockWithDay(ms, now) {
   const days = Math.round((new Date(ms).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5);
-  const prefix = days === 0 ? '' : days === 1 ? 'mañana ' : days === -1 ? 'ayer ' : `${cap(formatDay(ms))} `;
+  const prefix = days === 0 ? '' : days === 1 ? t('mañana ') : days === -1 ? t('ayer ') : `${cap(formatDay(ms))} `;
   return prefix + formatClock(ms);
 }
 
@@ -205,11 +208,11 @@ function ringSvg(targetHours, done) {
       const a = (p.fromHour / targetHours) * 2 * Math.PI - Math.PI / 2;
       const x = 160 + R * Math.cos(a);
       const y = 160 + R * Math.sin(a);
-      return `<circle class="ring-tick" data-h="${p.fromHour}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" style="color:${p.color};stroke:${p.color}"><title>${p.fromHour} h</title></circle>`;
+      return `<circle class="ring-tick" data-h="${p.fromHour}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" style="color:${p.color};stroke:${p.color}"><title>${t`${p.fromHour} h`}</title></circle>`;
     })
     .join('');
   return `
-  <svg viewBox="0 0 320 320" id="ring-svg" role="progressbar" aria-label="Progreso del ayuno" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <svg viewBox="0 0 320 320" id="ring-svg" role="progressbar" aria-label="${t`Progreso del ayuno`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
     <defs>
       <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stop-color="#FFB547"/>
@@ -264,10 +267,10 @@ function viewTimer() {
   const health = a ? null : healthStatus();
   const healthNote =
     health && health.status !== 'ok'
-      ? `<button class="health-note ${health.status}" id="health-note"><span>${health.status === 'stop' ? 'Según tus respuestas, no se recomienda ayunar sin tu médico.' : 'Según tus respuestas, habla con tu médico antes de empezar.'}</span><b>Ver por qué</b></button>`
+      ? `<button class="health-note ${health.status}" id="health-note"><span>${health.status === 'stop' ? t('Según tus respuestas, no se recomienda ayunar sin tu médico.') : t('Según tus respuestas, habla con tu médico antes de empezar.')}</span>${t`<b>Ver por qué</b>`}</button>`
       : '';
   const streakChip = streak
-    ? `<span class="chip" role="img" aria-label="Racha: ${streak} ${streak === 1 ? 'día' : 'días'}"><span class="flame" aria-hidden="true">🔥</span><span aria-hidden="true">${streak} ${streak === 1 ? 'día' : 'días'}</span></span>`
+    ? `<span class="chip" role="img" aria-label="${t`Racha: ${streak} ${streak === 1 ? t('día') : t('días')}`}"><span class="flame" aria-hidden="true">🔥</span><span aria-hidden="true">${streak} ${streak === 1 ? t('día') : t('días')}</span></span>`
     : '';
   // The 48 h warning follows the fast itself, not only its target.
   const medical = needsMedicalWarning(target) || needsMedicalWarning(elapsedH);
@@ -277,16 +280,16 @@ function viewTimer() {
     <header class="topbar">
       <div class="brand-logo rive-slot" data-rive="logo" data-size="44" aria-hidden="true"><img src="img/logo/logo-96.jpg" width="44" height="44" alt=""></div>
       <div class="topbar-title">
-        <h1 tabindex="-1">${a ? 'Ayunando' : 'Hoy'}</h1>
+        <h1 tabindex="-1">${a ? t('Ayunando') : t('Hoy')}</h1>
         <div class="sub">${esc(cap(formatDay(now)))}</div>
       </div>
-      ${a ? '<button class="chip stop-chip" id="stop-btn"><span aria-hidden="true">✋ </span>Me siento mal</button>' : streakChip}
+      ${a ? `<button class="chip stop-chip" id="stop-btn"><span aria-hidden="true">✋ </span>${t`Me siento mal`}</button>` : streakChip}
     </header>
 
     <div class="ring-wrap">
       ${ringSvg(target, a ? false : null)}
       <div class="ring-center">
-        <div class="ring-state" id="ring-state">${a ? esc(phase.title) : 'Listo para empezar'}</div>
+        <div class="ring-state" id="ring-state">${a ? esc(phase.title) : t('Listo para empezar')}</div>
         <div class="ring-time" id="ring-time">${a ? formatDuration(now - a.start) : formatHoursShort(target).replace(' ', ' ')}</div>
         <div class="ring-sub" id="ring-sub">${a ? '' : esc(idleSub(target, now))}</div>
         ${a ? '<div class="ring-pct" id="ring-pct"></div>' : ''}
@@ -296,18 +299,18 @@ function viewTimer() {
     ${
       a
         ? `<div class="times">
-        <button class="time-box" id="edit-start"><div class="k">Inicio <span class="edit">Editar</span></div><div class="v">${esc(clockWithDay(a.start, now))}</div></button>
-        <div class="time-box"><div class="k">Meta · ${esc(formatHoursShort(target))}</div><div class="v">${esc(clockWithDay(a.start + target * HOUR, now))}</div></div>
+        <button class="time-box" id="edit-start"><div class="k">${t`Inicio`} <span class="edit">${t`Editar`}</span></div><div class="v">${esc(clockWithDay(a.start, now))}</div></button>
+        <div class="time-box"><div class="k">${t`Meta · ${esc(formatHoursShort(target))}`}</div><div class="v">${esc(clockWithDay(a.start + target * HOUR, now))}</div></div>
       </div>
       ${medical ? `<div class="medical-banner"><span aria-hidden="true">⚕️</span><div>${esc(safety.MEDICAL_WARNING)}</div></div>` : ''}
-      <button class="cta end glass" id="end-btn">Terminar ayuno</button>
+      <button class="cta end glass" id="end-btn">${t`Terminar ayuno`}</button>
       ${gd ? realm.liveStrip(state, gd, now) : ''}`
-        : `<div class="protocols" role="group" aria-label="Meta de ayuno">${protoChips}
-          <button class="proto ${isCustom ? 'sel' : ''}" data-proto="custom" aria-pressed="${isCustom}"><b>${isCustom ? esc(proto.name) : '＋'}</b><span>Personalizado</span></button></div>
+        : `<div class="protocols" role="group" aria-label="${t`Meta de ayuno`}">${protoChips}
+          <button class="proto ${isCustom ? 'sel' : ''}" data-proto="custom" aria-pressed="${isCustom}"><b>${isCustom ? esc(proto.name) : '＋'}</b><span>${t`Personalizado`}</span></button></div>
         <p class="proto-desc">${esc(proto.description)}</p>
         ${healthNote}
-        <button class="cta start" id="start-btn">Empezar ayuno</button>
-        <button class="btn block quiet" id="past-btn">Ya empecé · ajustar hora</button>`
+        <button class="cta start" id="start-btn">${t`Empezar ayuno`}</button>
+        <button class="btn block quiet" id="past-btn">${t`Ya empecé · ajustar hora`}</button>`
     }
 
     ${a ? phaseCard(phase, elapsedH, elapsedH >= target) : ''}
@@ -324,7 +327,7 @@ function resolveProtocolSafe(id, hours) {
 
 // Idle ring: when the fast would end if it started now.
 function idleSub(target, now) {
-  return `Terminas ${clockWithDay(now + target * HOUR, now)}`;
+  return t`Terminas ${clockWithDay(now + target * HOUR, now)}`;
 }
 
 // `reached`: past the goal the card stops announcing what comes next (no nudge to keep going).
@@ -332,7 +335,7 @@ function phaseCard(phase, elapsedH, reached = false) {
   const idx = PHASES.indexOf(phase);
   const next = PHASES[idx + 1];
   const fact = phase.facts[0];
-  const range = Number.isFinite(phase.toHour) ? `${phase.fromHour}–${phase.toHour} h aprox.` : `Más de ${phase.fromHour} h`;
+  const range = Number.isFinite(phase.toHour) ? t`${phase.fromHour}–${phase.toHour} h aprox.` : t`Más de ${phase.fromHour} h`;
   const nextIn = next ? Math.max(0, next.fromHour - elapsedH) : 0;
   return `
   <div class="card phase-card" id="phase-card" role="button" tabindex="0" data-phase="${esc(phase.id)}">
@@ -340,7 +343,7 @@ function phaseCard(phase, elapsedH, reached = false) {
       <div><div class="phase-title">${esc(phase.title)}</div><div class="phase-range">${esc(range)}</div></div>
     </div>
     <p class="phase-fact">${tag(fact.label)}${esc(fact.text)}</p>
-    ${next && !reached ? `<div class="phase-next" id="phase-next">Siguiente: ${esc(next.title)} en ~${esc(formatHoursShort(nextIn))}</div>` : ''}
+    ${next && !reached ? `<div class="phase-next" id="phase-next">${t`Siguiente: ${esc(next.title)} en ~${esc(formatHoursShort(nextIn))}`}</div>` : ''}
   </div>`;
 }
 
@@ -350,36 +353,36 @@ function phasesBlock() {
   const current = elapsedH >= 0 ? phaseAt(elapsedH) : null;
   const openId = openPhase ?? current?.id ?? null;
   const items = PHASES.map((p) => {
-    const range = Number.isFinite(p.toHour) ? `${p.fromHour}–${p.toHour} h` : `Más de ${p.fromHour} h`;
+    const range = Number.isFinite(p.toHour) ? t`${p.fromHour}–${p.toHour} h` : t`Más de ${p.fromHour} h`;
     return `
     <div class="tl-item ${current?.id === p.id ? 'current' : ''}" style="--c:${p.color}" id="phase-${esc(p.id)}">
       <span class="node"></span>
       <details class="fold card" ${openId === p.id ? 'open' : ''}>
-        <summary><span><span class="phase-range">${esc(range)}${current?.id === p.id ? ' · <b style="color:var(--c)">Estás aquí</b>' : ''}${p.medical ? ' · Supervisión médica' : ''}</span><span class="fold-title">${esc(p.title)}</span></span></summary>
+        <summary><span><span class="phase-range">${esc(range)}${current?.id === p.id ? ` · <b style="color:var(--c)">${t`Estás aquí`}</b>` : ''}${p.medical ? t(' · Supervisión médica') : ''}</span><span class="fold-title">${esc(p.title)}</span></span></summary>
         ${p.medical ? `<div class="medical-banner"><span aria-hidden="true">⚕️</span><div>${esc(safety.MEDICAL_WARNING)}</div></div>` : ''}
         <ul>${p.facts.map((f) => `<li>${tag(f.label)}${esc(f.text)}${sourceLine(f.sources)}</li>`).join('')}</ul>
-        <details class="myths"><summary>Lo que se dice sin respaldo</summary>
+        <details class="myths"><summary>${t`Lo que se dice sin respaldo`}</summary>
           <ul>${p.myths.map((m) => `<li>${tag('CREENCIA')}${esc(m)}</li>`).join('')}</ul>
         </details>
       </details>
     </div>`;
   }).join('');
   return `
-    <h2 class="section-title" id="phases">Etapas del ayuno</h2>
+    <h2 class="section-title" id="phases">${t`Etapas del ayuno`}</h2>
     <p class="muted small" style="margin:0 4px 12px">${esc(PHASE_NOTE)}</p>
-    <details class="fold card"><summary>Qué significan las etiquetas</summary>
+    <details class="fold card"><summary>${t`Qué significan las etiquetas`}</summary>
       <ul class="list" style="list-style:none;padding:0">${Object.entries(LABELS).map(([k, v]) => `<li>${tag(k)}${esc(v)}</li>`).join('')}</ul>
     </details>
     <div class="timeline">${items}</div>
-    <details class="fold card"><summary>Sin hora demostrada en personas</summary>
+    <details class="fold card"><summary>${t`Sin hora demostrada en personas`}</summary>
       <ul class="list">
-        <li>${tag('CREENCIA')}Autofagia a una hora concreta. Nadie la ha medido en personas.</li>
-        <li>${tag('CREENCIA')}«Desintoxicación» o «limpieza de toxinas».</li>
-        <li>${tag('CREENCIA')}«Reinicio» del sistema inmune.</li>
-        <li>${tag('CREENCIA')}Antienvejecimiento o longevidad.</li>
-        <li>${tag('ANIMAL')}La regeneración de células madre de la sangre tras ayunos prolongados se vio en ratones.</li>
+        <li>${tag('CREENCIA')}${t`Autofagia a una hora concreta. Nadie la ha medido en personas.`}</li>
+        <li>${tag('CREENCIA')}${t`«Desintoxicación» o «limpieza de toxinas».`}</li>
+        <li>${tag('CREENCIA')}${t`«Reinicio» del sistema inmune.`}</li>
+        <li>${tag('CREENCIA')}${t`Antienvejecimiento o longevidad.`}</li>
+        <li>${tag('ANIMAL')}${t`La regeneración de células madre de la sangre tras ayunos prolongados se vio en ratones.`}</li>
       </ul>
-      <div class="src">Fuente: linea-de-tiempo-del-ayuno.md</div>
+      <div class="src">${t`Fuente: linea-de-tiempo-del-ayuno.md`}</div>
     </details>`;
 }
 
@@ -394,16 +397,16 @@ function weekChart(days, targetHours) {
     .map((d, i) => {
       const x = gap + i * (bw + gap);
       const top = y(d.hours);
-      const label = new Intl.DateTimeFormat('es-MX', { weekday: 'narrow' }).format(new Date(d.date));
+      const label = new Intl.DateTimeFormat(locale(), { weekday: 'narrow' }).format(new Date(d.date));
       return `<rect class="bar" x="${x}" y="${top}" width="${bw}" height="${Math.max(0, H - 24 - top)}" rx="8" fill="${d.completed ? 'url(#bg)' : 'rgba(255,255,255,0.18)'}"/>
         <text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${label.toUpperCase()}</text>`;
     })
     .join('');
   const ty = y(targetHours);
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Horas de ayuno de los últimos 7 días">
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t`Horas de ayuno de los últimos 7 días`}">
     <defs><linearGradient id="bg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3DDC97"/><stop offset="1" stop-color="#2EC5E8"/></linearGradient></defs>
     <line x1="0" x2="${W}" y1="${ty}" y2="${ty}" stroke="rgba(255,181,71,0.6)" stroke-dasharray="4 5"/>
-    <text x="2" y="${ty - 5}" style="fill:#FFB547">Meta ${targetHours} h</text>
+    <text x="2" y="${ty - 5}" style="fill:#FFB547">${t`Meta ${targetHours} h`}</text>
     ${bars}</svg>`;
 }
 
@@ -418,12 +421,12 @@ function weightChart(weights) {
   const x = (i) => 10 + (i / (pts.length - 1)) * (W - 20);
   const y = (kg) => 14 + (1 - (kg - min) / span) * (H - 34);
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.kg).toFixed(1)}`).join(' ');
-  const area = `${line} L${x(pts.length - 1).toFixed(1)} ${H - 12} L${x(0).toFixed(1)} ${H - 12} Z`;
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución del peso" style="height:120px">
+  const area = /* i18n-ignore */ `${line} L${x(pts.length - 1).toFixed(1)} ${H - 12} L${x(0).toFixed(1)} ${H - 12} Z`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t`Evolución del peso`}" style="height:120px">
     <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8B7CFF" stop-opacity=".45"/><stop offset="1" stop-color="#8B7CFF" stop-opacity="0"/></linearGradient></defs>
     <path d="${area}" fill="url(#wg)"/><path d="${line}" fill="none" stroke="#8B7CFF" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${x(pts.length - 1)}" cy="${y(pts[pts.length - 1].kg)}" r="4.5" fill="#fff"/>
-    <text x="10" y="${H - 1}">${pts[0].kg.toFixed(1)} kg</text><text x="${W - 10}" y="${H - 1}" text-anchor="end">${pts[pts.length - 1].kg.toFixed(1)} kg</text></svg>`;
+    <text x="10" y="${H - 1}">${t`${pts[0].kg.toFixed(1)} kg`}</text><text x="${W - 10}" y="${H - 1}" text-anchor="end">${t`${pts[pts.length - 1].kg.toFixed(1)} kg`}</text></svg>`;
 }
 
 const HISTORY_PREVIEW = 5;
@@ -431,15 +434,15 @@ const HISTORY_PREVIEW = 5;
 function histRow(f) {
   const ok = isCompleted(f);
   return `<div class="hist">
-    <span class="ok ${ok ? 'y' : 'n'}" role="img" aria-label="${ok ? 'Meta cumplida' : 'Meta no cumplida'}">${ok ? '✓' : '·'}</span>
-    <div class="main"><b>${esc(formatHoursShort(fastHours(f)))}</b> <span class="muted small">/ ${esc(String(f.targetHours))} h</span>
+    <span class="ok ${ok ? 'y' : 'n'}" role="img" aria-label="${ok ? t('Meta cumplida') : t('Meta no cumplida')}">${ok ? '✓' : '·'}</span>
+    <div class="main"><b>${esc(formatHoursShort(fastHours(f)))}</b> <span class="muted small">${t`/ ${esc(String(f.targetHours))} h`}</span>
       <div class="when">${esc(cap(formatDay(f.start)))}, ${esc(formatClock(f.start))} → ${esc(formatClock(f.end))}</div></div>
-    <button class="icon-btn" data-edit-fast="${esc(f.id)}" aria-label="Editar ayuno">✎</button>
+    <button class="icon-btn" data-edit-fast="${esc(f.id)}" aria-label="${t`Editar ayuno`}">✎</button>
   </div>`;
 }
 
 function viewProgress() {
-  const t = totals(state.fasts);
+  const sums = totals(state.fasts);
   const badges = earnedBadges(state.fasts, state.weights);
   const target = state.active?.targetHours ?? selectedProtocol().fastHours;
   const lastW = state.weights[state.weights.length - 1];
@@ -447,41 +450,41 @@ function viewProgress() {
   const hist = state.fasts.slice(0, HISTORY_PREVIEW).map(histRow).join('');
   return `
   <section class="view">
-    <header class="topbar"><div><h1 tabindex="-1">Progreso</h1></div></header>
+    <header class="topbar"><div><h1 tabindex="-1">${t`Progreso`}</h1></div></header>
     <div class="stats">
-      <div class="stat"><div class="n"><span aria-hidden="true">🔥 </span>${currentStreak(state.fasts)}</div><div class="l">Racha actual (días)</div></div>
-      <div class="stat"><div class="n">${bestStreak(state.fasts)}</div><div class="l">Mejor racha</div></div>
-      <div class="stat"><div class="n">${Math.round(t.hours)}</div><div class="l">Horas en total</div></div>
-      <div class="stat"><div class="n">${t.completed}<span class="muted" style="font-size:16px">/${t.count}</span></div><div class="l">Ayunos completados</div></div>
+      <div class="stat"><div class="n"><span aria-hidden="true">🔥 </span>${currentStreak(state.fasts)}</div><div class="l">${t`Racha actual (días)`}</div></div>
+      <div class="stat"><div class="n">${bestStreak(state.fasts)}</div><div class="l">${t`Mejor racha`}</div></div>
+      <div class="stat"><div class="n">${Math.round(sums.hours)}</div><div class="l">${t`Horas en total`}</div></div>
+      <div class="stat"><div class="n">${sums.completed}<span class="muted" style="font-size:16px">/${sums.count}</span></div><div class="l">${t`Ayunos completados`}</div></div>
     </div>
 
-    <h2 class="section-title">Últimos 7 días</h2>
+    <h2 class="section-title">${t`Últimos 7 días`}</h2>
     <div class="card">${weekChart(lastDays(state.fasts, 7), target)}</div>
 
-    <h2 class="section-title">Peso</h2>
+    <h2 class="section-title">${t`Peso`}</h2>
     <div class="card">
-      ${lastW ? `<div class="row" style="justify-content:space-between;margin-bottom:6px"><div><span class="big-num" style="font-size:32px">${lastW.kg.toFixed(1)}</span> <span class="muted">kg</span></div>
-        ${firstW !== lastW ? `<div class="chip">${lastW.kg - firstW.kg <= 0 ? '↓' : '↑'} ${Math.abs(lastW.kg - firstW.kg).toFixed(1)} kg</div>` : ''}</div>` : ''}
+      ${lastW ? `<div class="row" style="justify-content:space-between;margin-bottom:6px"><div><span class="big-num" style="font-size:32px">${lastW.kg.toFixed(1)}</span> <span class="muted">${t`kg`}</span></div>
+        ${firstW !== lastW ? `<div class="chip">${t`${lastW.kg - firstW.kg <= 0 ? '↓' : '↑'} ${Math.abs(lastW.kg - firstW.kg).toFixed(1)} kg`}</div>` : ''}</div>` : ''}
       ${weightChart(state.weights)}
       <form class="row" id="weight-form" style="margin-top:10px">
-        <input class="input" id="weight-input" type="text" inputmode="decimal" placeholder="Peso de hoy (kg)" aria-label="Peso en kilogramos" autocomplete="off">
-        <button class="btn primary" type="submit">Guardar</button>
+        <input class="input" id="weight-input" type="text" inputmode="decimal" placeholder="${t`Peso de hoy (kg)`}" aria-label="${t`Peso en kilogramos`}" autocomplete="off">
+        <button class="btn primary" type="submit">${t`Guardar`}</button>
       </form>
-      ${state.weights.length ? `<button class="btn block" id="weights-btn">Ver registros (${state.weights.length})</button>` : ''}
+      ${state.weights.length ? `<button class="btn block" id="weights-btn">${t`Ver registros (${state.weights.length})`}</button>` : ''}
     </div>
 
-    <div class="section-head"><h2 class="section-title">Historial</h2><button class="btn small-btn" id="add-past">＋ Añadir</button></div>
-    <div class="card">${hist || '<div class="empty">Aún no hay ayunos.</div>'}
-      ${state.fasts.length > HISTORY_PREVIEW ? `<button class="btn block" id="history-btn">Ver todo (${state.fasts.length})</button>` : ''}
+    <div class="section-head"><h2 class="section-title">${t`Historial`}</h2><button class="btn small-btn" id="add-past">${t`＋ Añadir`}</button></div>
+    <div class="card">${hist || `<div class="empty">${t`Aún no hay ayunos.`}</div>`}
+      ${state.fasts.length > HISTORY_PREVIEW ? `<button class="btn block" id="history-btn">${t`Ver todo (${state.fasts.length})`}</button>` : ''}
     </div>
 
-    <h2 class="section-title">Insignias</h2>
-    <div class="badges">${badges.map((b) => `<div class="badge ${b.earned ? 'on' : ''}" role="img" aria-label="${esc(b.title)}: ${b.earned ? 'conseguida' : esc(b.text)}"><span class="i" aria-hidden="true">${b.icon}</span><span class="t" aria-hidden="true">${esc(b.title)}</span></div>`).join('')}</div>
+    <h2 class="section-title">${t`Insignias`}</h2>
+    <div class="badges">${badges.map((b) => `<div class="badge ${b.earned ? 'on' : ''}" role="img" aria-label="${esc(b.title)}: ${b.earned ? t('conseguida') : esc(b.text)}"><span class="i" aria-hidden="true">${b.icon}</span><span class="t" aria-hidden="true">${esc(b.title)}</span></div>`).join('')}</div>
   </section>`;
 }
 
 function historySheet() {
-  openSheet(`<h2>Historial</h2><div>${state.fasts.map(histRow).join('')}</div><div class="actions"><button class="btn" data-close>Cerrar</button></div>`, {
+  openSheet(`<h2>${t`Historial`}</h2><div>${state.fasts.map(histRow).join('')}</div><div class="actions"><button class="btn" data-close>${t`Cerrar`}</button></div>`, {
     onMount(sheet, close) {
       sheet.addEventListener('click', async (e) => {
         const id = e.target.closest('[data-edit-fast]')?.dataset.editFast;
@@ -502,35 +505,35 @@ function viewGuide() {
   }).join('');
   return `
   <section class="view">
-    <header class="topbar"><div><h1 tabindex="-1">Guía</h1></div></header>
+    <header class="topbar"><div><h1 tabindex="-1">${t`Guía`}</h1></div></header>
 
     <div class="card alert">
-      <h2>Detente ya si notas</h2>
+      <h2>${t`Detente ya si notas`}</h2>
       <ul class="list">${safety.STOP_NOW.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
       <p class="action">${esc(safety.STOP_NOW_ACTION)}</p>
     </div>
     <details class="fold card alert">
-      <summary>Urgencias</summary>
+      <summary>${t`Urgencias`}</summary>
       <ul class="list">${safety.EMERGENCY.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
       <p class="action">${esc(safety.EMERGENCY_ACTION)}</p>
     </details>
     <details class="fold card">
-      <summary>No ayunes sin médico si…</summary>
-      <p class="muted small" style="margin-top:0">No recomendado:</p>
+      <summary>${t`No ayunes sin médico si…`}</summary>
+      <p class="muted small" style="margin-top:0">${t`No recomendado:`}</p>
       <ul class="list">${safety.NOT_RECOMMENDED.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
-      <p class="muted small">Solo con supervisión médica:</p>
+      <p class="muted small">${t`Solo con supervisión médica:`}</p>
       <ul class="list">${safety.MEDICAL_SUPERVISION.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
     </details>
 
     ${phasesBlock()}
 
-    <h2 class="section-title">¿Rompe mi ayuno?</h2>
-    <div class="card">${brk}<p class="small" style="margin:6px 0 0">${tag('CREENCIA')}${esc(BREAKS_MYTH.replace('CREENCIA: ', ''))}</p>
-      <div class="src">Fuente: que-rompe-el-ayuno.md (estudios leídos solo en resumen)</div></div>
+    <h2 class="section-title">${t`¿Rompe mi ayuno?`}</h2>
+    <div class="card">${brk}<p class="small" style="margin:6px 0 0">${tag('CREENCIA')}${esc(BREAKS_MYTH.replace(/^[^:«]+: /, ''))}</p>
+      <div class="src">${t`Fuente: que-rompe-el-ayuno.md (estudios leídos solo en resumen)`}</div></div>
 
-    <h2 class="section-title">Cómo romper el ayuno</h2>
+    <h2 class="section-title">${t`Cómo romper el ayuno`}</h2>
     <div class="card"><p style="margin:0 0 8px">${esc(BREAK_FAST_TIPS.daily)}</p><p style="margin:0">${esc(BREAK_FAST_TIPS.long)}</p>
-      <div class="src">Fuente: informe general (fuentes sin comprobar una por una)</div></div>
+      <div class="src">${t`Fuente: informe general (fuentes sin comprobar una por una)`}</div></div>
 
     <p class="footer-note">${esc(safety.DISCLAIMER)}</p>
   </section>`;
@@ -541,34 +544,37 @@ function viewMe() {
   const notifOn = 'Notification' in window && Notification.permission === 'granted';
   return `
   <section class="view">
-    <header class="topbar"><div><h1 tabindex="-1">Perfil</h1></div></header>
+    <header class="topbar"><div><h1 tabindex="-1">${t`Perfil`}</h1></div></header>
 
     ${profileCard()}
 
     ${
       'Notification' in window
-        ? `<h2 class="section-title">Avisos</h2>
+        ? `<h2 class="section-title">${t`Avisos`}</h2>
     <div class="card">
-      <button class="btn block" style="margin-top:0" id="notif-btn" ${notifOn ? 'disabled' : ''}>${notifOn ? '🔔 Aviso de meta activado' : '🔔 Avisarme al llegar a la meta'}</button>
-      <p class="muted small" style="margin:8px 2px 0">Avisa con la app abierta. En iPhone, instálala en la pantalla de inicio.</p>
+      <button class="btn block" style="margin-top:0" id="notif-btn" ${notifOn ? 'disabled' : ''}>${notifOn ? t('🔔 Aviso de meta activado') : t('🔔 Avisarme al llegar a la meta')}</button>
+      <p class="muted small" style="margin:8px 2px 0">${t`Avisa con la app abierta. En iPhone, instálala en la pantalla de inicio.`}</p>
     </div>`
         : ''
     }
 
-    <h2 class="section-title">Tus datos</h2>
+    <h2 class="section-title">${t`Idioma`}</h2>
+    <div class="card">${langPicker()}</div>
+
+    <h2 class="section-title">${t`Tus datos`}</h2>
     <div class="card">
-      <p class="muted small" style="margin:0 2px 4px">Se guardan solo en este dispositivo.</p>
-      <button class="btn block" id="export-btn">Exportar copia (JSON)</button>
-      <label class="btn block" style="display:flex;align-items:center;justify-content:center">Importar copia<input type="file" id="import-input" accept="application/json,.json" hidden></label>
-      <button class="btn block danger" id="reset-btn">Borrar todos los datos</button>
+      <p class="muted small" style="margin:0 2px 4px">${t`Se guardan solo en este dispositivo.`}</p>
+      <button class="btn block" id="export-btn">${t`Exportar copia (JSON)`}</button>
+      <label class="btn block" style="display:flex;align-items:center;justify-content:center">${t`Importar copia`}<input type="file" id="import-input" accept="application/json,.json" hidden></label>
+      <button class="btn block danger" id="reset-btn">${t`Borrar todos los datos`}</button>
     </div>
   </section>`;
 }
 
 function viewRealmTab() {
   if (!state.game) {
-    return `<section class="view"><header class="topbar"><div><h1 class="epic" tabindex="-1">Reino</h1></div></header>
-      <div class="card"><p>Haz tu plan para crear tu personaje.</p><button class="cta start" id="survey-btn">Hacer mi plan</button></div></section>`;
+    return `<section class="view"><header class="topbar"><div><h1 class="epic" tabindex="-1">${t`Reino`}</h1></div></header>
+      <div class="card"><p>${t`Haz tu plan para crear tu personaje.`}</p><button class="cta start" id="survey-btn">${t`Hacer mi plan`}</button></div></section>`;
   }
   // The social entry goes right under the hero card.
   return realm.viewRealm(state, game()).replace('<!--social-->', social.entryCard());
@@ -582,7 +588,7 @@ function render() {
   const changed = renderedTab !== tab;
   const dir = first || !changed ? 0 : Math.sign(motion.TAB_ORDER.indexOf(tab) - motion.TAB_ORDER.indexOf(renderedTab));
   renderedTab = tab;
-  document.title = `${TAB_TITLES[tab]} · Fastheim`;
+  document.title = t`${TAB_TITLES[tab]} · Fastheim`;
   document.querySelectorAll('.tab').forEach((b) => {
     const on = b.dataset.tab === tab;
     b.classList.toggle('active', on);
@@ -657,7 +663,7 @@ function tick() {
     lastPhaseId = phase.id;
     setPhaseColor(phase);
     if (crossed) {
-      toast(`Nueva etapa: ${phase.title}`);
+      toast(t`Nueva etapa: ${phase.title}`);
       if (tab === 'timer' || tab === 'guide') render();
       const ring = document.querySelector('.ring-wrap');
       if (ring) {
@@ -670,7 +676,7 @@ function tick() {
   if (p.done && !goalNotified) {
     goalNotified = true;
     if (now - (a.start + a.targetHours * HOUR) < 60_000) {
-      toast('¡Meta alcanzada! 🎉');
+      toast(t('¡Meta alcanzada! 🎉'));
       if (!reduceMotion) launchConfetti(document.getElementById('confetti'), 90);
       notifyGoal();
     }
@@ -681,28 +687,28 @@ function tick() {
   const timeEl = document.getElementById('ring-time');
   if (timeEl) timeEl.textContent = formatDuration(p.elapsedMs);
   const sub = document.getElementById('ring-sub');
-  if (sub) sub.textContent = p.done ? `Meta cumplida · +${formatHoursShort((p.elapsedMs - a.targetHours * HOUR) / HOUR)}` : `Faltan ${formatDuration(p.remainingMs)}`;
+  if (sub) sub.textContent = p.done ? t`Meta cumplida · +${formatHoursShort((p.elapsedMs - a.targetHours * HOUR) / HOUR)}` : t`Faltan ${formatDuration(p.remainingMs)}`;
   const ring = document.getElementById('ring-svg');
   const pctNow = String(Math.min(100, Math.floor(p.ratio * 100)));
   if (ring && ring.getAttribute('aria-valuenow') !== pctNow) {
     ring.setAttribute('aria-valuenow', pctNow);
-    ring.setAttribute('aria-valuetext', p.done ? 'Meta cumplida' : `${pctNow} %, faltan ${formatHoursShort(p.remainingMs / HOUR)}`);
+    ring.setAttribute('aria-valuetext', p.done ? t('Meta cumplida') : t`${pctNow} %, faltan ${formatHoursShort(p.remainingMs / HOUR)}`);
   }
   const pct = document.getElementById('ring-pct');
   if (pct) pct.textContent = `${Math.floor(p.ratio * 100)} %`;
   const next = PHASES[PHASES.indexOf(phase) + 1];
   const nextEl = document.getElementById('phase-next');
   if (nextEl && p.done) nextEl.remove();
-  else if (nextEl && next) nextEl.textContent = `Siguiente: ${next.title} en ~${formatHoursShort(Math.max(0, next.fromHour - elapsedH))}`;
+  else if (nextEl && next) nextEl.textContent = t`Siguiente: ${next.title} en ~${formatHoursShort(Math.max(0, next.fromHour - elapsedH))}`;
   document.querySelectorAll('.ring-tick').forEach((t) => t.classList.toggle('passed', elapsedH >= Number(t.dataset.h)));
 }
 
 async function notifyGoal() {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const reg = await navigator.serviceWorker?.getRegistration();
-  const opts = { body: 'Llegaste a tu meta de ayuno. Termínalo cuando quieras.', icon: 'icons/icon-192.png', tag: 'goal' };
-  if (reg) reg.showNotification('Meta alcanzada', opts);
-  else new Notification('Meta alcanzada', opts);
+  const opts = { body: t('Llegaste a tu meta de ayuno. Termínalo cuando quieras.'), icon: 'icons/icon-192.png', tag: 'goal' };
+  if (reg) reg.showNotification(t('Meta alcanzada'), opts);
+  else new Notification(t('Meta alcanzada'), opts);
 }
 
 // ---------- actions ----------
@@ -722,9 +728,9 @@ function startFlow(startMs = Date.now()) {
   };
   if (!needsMedicalWarning(proto.fastHours)) return begin();
   openSheet(
-    `<h2>⚕️ Supervisión médica</h2><p>${esc(safety.MEDICAL_WARNING)}</p>
-    <label class="check"><input type="checkbox" id="med-ok"> Entiendo el aviso y haré este ayuno con supervisión médica.</label>
-    <div class="actions"><button class="cta start" id="med-go" disabled>Empezar ${esc(proto.name)}</button><button class="btn" data-close>Cancelar</button></div>`,
+    `<h2>${t`⚕️ Supervisión médica`}</h2><p>${esc(safety.MEDICAL_WARNING)}</p>
+    <label class="check"><input type="checkbox" id="med-ok"> ${t`Entiendo el aviso y haré este ayuno con supervisión médica.`}</label>
+    <div class="actions"><button class="cta start" id="med-go" disabled>${t`Empezar ${esc(proto.name)}`}</button><button class="btn" data-close>${t`Cancelar`}</button></div>`,
     {
       onMount(sheet, close) {
         const cb = sheet.querySelector('#med-ok');
@@ -742,18 +748,18 @@ function startFlow(startMs = Date.now()) {
 
 // Start times: not in the future, not older than the longest fast the app allows.
 function startError(ms, now = Date.now()) {
-  if (!ms) return 'Elige una fecha y hora.';
-  if (ms > now) return 'Elige una hora pasada.';
-  if (now - ms > MAX_START_AGE_HOURS * HOUR) return 'El inicio no puede ser de hace más de 7 días.';
+  if (!ms) return t('Elige una fecha y hora.');
+  if (ms > now) return t('Elige una hora pasada.');
+  if (now - ms > MAX_START_AGE_HOURS * HOUR) return t('El inicio no puede ser de hace más de 7 días.');
   return null;
 }
 
 function pastStartSheet() {
   const def = Date.now() - HOUR;
   openSheet(
-    `<h2>¿Cuándo empezaste?</h2><p class="muted">Ajusta la hora de tu última comida.</p>
-    <label class="field" for="ps">Inicio</label><input class="input" style="width:100%" type="datetime-local" id="ps" value="${toLocalInputValue(def)}" max="${toLocalInputValue(Date.now())}">
-    <div class="actions"><button class="cta start" id="ps-go">Empezar desde esa hora</button><button class="btn" data-close>Cancelar</button></div>`,
+    `<h2>${t`¿Cuándo empezaste?`}</h2><p class="muted">${t`Ajusta la hora de tu última comida.`}</p>
+    <label class="field" for="ps">${t`Inicio`}</label><input class="input" style="width:100%" type="datetime-local" id="ps" value="${toLocalInputValue(def)}" max="${toLocalInputValue(Date.now())}">
+    <div class="actions"><button class="cta start" id="ps-go">${t`Empezar desde esa hora`}</button><button class="btn" data-close>${t`Cancelar`}</button></div>`,
     {
       onMount(sheet, close) {
         sheet.querySelector('#ps-go').addEventListener('click', async () => {
@@ -770,10 +776,10 @@ function pastStartSheet() {
 
 function editStartSheet() {
   openSheet(
-    `<h2>Editar inicio</h2>
-    <label class="field" for="es">Inicio del ayuno</label><input class="input" style="width:100%" type="datetime-local" id="es" value="${toLocalInputValue(state.active.start)}" max="${toLocalInputValue(Date.now())}">
-    <div class="actions"><button class="btn primary" id="es-save">Guardar</button><button class="btn" data-close>Cerrar</button>
-    <button class="btn danger" id="es-cancel-fast">Descartar este ayuno</button></div>`,
+    `<h2>${t`Editar inicio`}</h2>
+    <label class="field" for="es">${t`Inicio del ayuno`}</label><input class="input" style="width:100%" type="datetime-local" id="es" value="${toLocalInputValue(state.active.start)}" max="${toLocalInputValue(Date.now())}">
+    <div class="actions"><button class="btn primary" id="es-save">${t`Guardar`}</button><button class="btn" data-close>${t`Cerrar`}</button>
+    <button class="btn danger" id="es-cancel-fast">${t`Descartar este ayuno`}</button></div>`,
     {
       onMount(sheet, close) {
         sheet.querySelector('#es-save').addEventListener('click', async () => {
@@ -789,10 +795,10 @@ function editStartSheet() {
             toast(e.message);
           }
         });
-        confirmTap(sheet.querySelector('#es-cancel-fast'), '¿Seguro? Toca otra vez para descartar', async () => {
+        confirmTap(sheet.querySelector('#es-cancel-fast'), t('¿Seguro? Toca otra vez para descartar'), async () => {
           await close();
           commit(store.cancelFast(state));
-          toast('Ayuno descartado.');
+          toast(t('Ayuno descartado.'));
         });
       },
     },
@@ -804,10 +810,10 @@ const MIN_FAST_MS = 5 * 60 * 1000;
 function endSheet() {
   const a = state.active;
   openSheet(
-    `<h2>¿Terminar el ayuno?</h2>
+    `<h2>${t`¿Terminar el ayuno?`}</h2>
     <p class="muted" id="end-summary"></p>
-    <label class="field" for="ee">Fin</label><input class="input" style="width:100%" type="datetime-local" id="ee" value="${toLocalInputValue(Date.now())}" min="${toLocalInputValue(a.start)}" max="${toLocalInputValue(Date.now())}">
-    <div class="actions"><button class="cta start" id="ee-go">Terminar</button><button class="btn" data-close>Seguir ayunando</button></div>`,
+    <label class="field" for="ee">${t`Fin`}</label><input class="input" style="width:100%" type="datetime-local" id="ee" value="${toLocalInputValue(Date.now())}" min="${toLocalInputValue(a.start)}" max="${toLocalInputValue(Date.now())}">
+    <div class="actions"><button class="cta start" id="ee-go">${t`Terminar`}</button><button class="btn" data-close>${t`Seguir ayunando`}</button></div>`,
     {
       onMount(sheet, close) {
         const input = sheet.querySelector('#ee');
@@ -817,7 +823,7 @@ function endSheet() {
         const endMs = () => (touched ? fromLocalInputValue(input.value) ?? Date.now() : Date.now());
         const upd = () => {
           const h = (endMs() - a.start) / HOUR;
-          summary.textContent = h >= a.targetHours ? `Llevas ${formatHoursShort(h)}. Meta cumplida.` : `Llevas ${formatHoursShort(Math.max(0, h))} de ${a.targetHours} h.`;
+          summary.textContent = h >= a.targetHours ? t`Llevas ${formatHoursShort(h)}. Meta cumplida.` : t`Llevas ${formatHoursShort(Math.max(0, h))} de ${a.targetHours} h.`;
         };
         input.addEventListener('input', () => {
           touched = true;
@@ -833,7 +839,7 @@ function endSheet() {
             // An accidental start is not a fast: nothing to record or celebrate.
             await close();
             commit(store.cancelFast(state));
-            toast('Menos de 5 min: no se guardó.');
+            toast(t('Menos de 5 min: no se guardó.'));
             return;
           }
           const before = earnedBadges(state.fasts, state.weights).filter((b) => b.earned).map((b) => b.id);
@@ -865,15 +871,15 @@ function celebrate(fast, badgesBefore, gBefore = null) {
   openSheet(
     `<div class="celebrate">
       <div class="medal">${ok ? (shown ? shown.icon : '✨') : '🌙'}</div>
-      <h2>${ok ? '¡Ayuno completado!' : 'Ayuno registrado'}</h2>
+      <h2>${ok ? t('¡Ayuno completado!') : t('Ayuno registrado')}</h2>
       <div class="big-num">${esc(formatHoursShort(h))}</div>
-      ${ok ? `<p class="muted">Racha: ${streak} ${streak === 1 ? 'día' : 'días'} 🔥</p>` : ''}
+      ${ok ? `<p class="muted">${t`Racha: ${streak} ${streak === 1 ? t('día') : t('días')} 🔥`}</p>` : ''}
       ${gAfter ? realm.battleResult(gBefore, gAfter, fast.id, h) : ''}
-      ${newBadges.map((b) => `<div class="chip" style="margin:4px">${b.icon} Nueva insignia: ${esc(b.title)}</div>`).join('')}
+      ${newBadges.map((b) => `<div class="chip" style="margin:4px">${t`${b.icon} Nueva insignia: ${esc(b.title)}`}</div>`).join('')}
       ${councilVerdict(fast, ok, gAfter)}
       ${social.publishBlock(fast, gAfter?.scores.get(fast.id)?.damage ?? 0)}
-      ${state.fasts.length === 1 || h >= 24 ? `<div class="card" style="text-align:left;margin-top:16px"><h2>Al romper el ayuno</h2><p style="margin:0">${esc(h >= 24 ? BREAK_FAST_TIPS.long : BREAK_FAST_TIPS.daily)}</p></div>` : ''}
-      <div class="actions"><button class="cta start" data-close>Listo</button></div>
+      ${state.fasts.length === 1 || h >= 24 ? `<div class="card" style="text-align:left;margin-top:16px"><h2>${t`Al romper el ayuno`}</h2><p style="margin:0">${esc(h >= 24 ? BREAK_FAST_TIPS.long : BREAK_FAST_TIPS.daily)}</p></div>` : ''}
+      <div class="actions"><button class="cta start" data-close>${t`Listo`}</button></div>
     </div>`,
     {
       onMount(sheet, close) {
@@ -900,11 +906,11 @@ function celebrate(fast, badgesBefore, gBefore = null) {
 
 function customSheet() {
   openSheet(
-    `<h2>Ayuno personalizado</h2>
-    <form id="ch-form"><label class="field" for="ch">Horas de ayuno</label>
+    `<h2>${t`Ayuno personalizado`}</h2>
+    <form id="ch-form"><label class="field" for="ch">${t`Horas de ayuno`}</label>
     <input class="input" style="width:100%" type="number" inputmode="numeric" id="ch" min="1" max="${MAX_CUSTOM_HOURS}" value="${selectedProtocol().fastHours}">
-    <p class="muted small">De 48 horas en adelante: solo con supervisión médica.</p>
-    <div class="actions"><button class="btn primary" type="submit">Usar</button><button type="button" class="btn" data-close>Cancelar</button></div></form>`,
+    <p class="muted small">${t`De 48 horas en adelante: solo con supervisión médica.`}</p>
+    <div class="actions"><button class="btn primary" type="submit">${t`Usar`}</button><button type="button" class="btn" data-close>${t`Cancelar`}</button></div></form>`,
     {
       onMount(sheet, close) {
         sheet.querySelector('#ch-form').addEventListener('submit', async (e) => {
@@ -914,7 +920,7 @@ function customSheet() {
             await close();
             commit({ ...state, settings: { ...state.settings, protocolId: p.id } });
           } catch {
-            toast(`Elige entre 1 y ${MAX_CUSTOM_HOURS} horas.`);
+            toast(t`Elige entre 1 y ${MAX_CUSTOM_HOURS} horas.`);
           }
         });
       },
@@ -926,22 +932,22 @@ function fastSheet(fast) {
   const isNew = !fast;
   const f = fast ?? { start: Date.now() - 17 * HOUR, end: Date.now() - HOUR, targetHours: selectedProtocol().fastHours };
   openSheet(
-    `<h2>${isNew ? 'Añadir ayuno' : 'Editar ayuno'}</h2>
-    <label class="field" for="fs">Inicio</label><input class="input" style="width:100%" type="datetime-local" id="fs" value="${toLocalInputValue(f.start)}">
-    <label class="field" for="fe">Fin</label><input class="input" style="width:100%" type="datetime-local" id="fe" value="${toLocalInputValue(f.end)}">
-    <label class="field" for="ft">Meta (horas)</label><input class="input" style="width:100%" type="number" inputmode="numeric" id="ft" min="1" max="${MAX_CUSTOM_HOURS}" value="${f.targetHours}">
-    <div class="actions"><button class="btn primary" id="fs-save">Guardar</button><button class="btn" data-close>Cancelar</button>
-    ${isNew ? '' : '<button class="btn danger" id="fs-del">Borrar</button>'}</div>`,
+    `<h2>${isNew ? t('Añadir ayuno') : t('Editar ayuno')}</h2>
+    <label class="field" for="fs">${t`Inicio`}</label><input class="input" style="width:100%" type="datetime-local" id="fs" value="${toLocalInputValue(f.start)}">
+    <label class="field" for="fe">${t`Fin`}</label><input class="input" style="width:100%" type="datetime-local" id="fe" value="${toLocalInputValue(f.end)}">
+    <label class="field" for="ft">${t`Meta (horas)`}</label><input class="input" style="width:100%" type="number" inputmode="numeric" id="ft" min="1" max="${MAX_CUSTOM_HOURS}" value="${f.targetHours}">
+    <div class="actions"><button class="btn primary" id="fs-save">${t`Guardar`}</button><button class="btn" data-close>${t`Cancelar`}</button>
+    ${isNew ? '' : `<button class="btn danger" id="fs-del">${t`Borrar`}</button>`}</div>`,
     {
       onMount(sheet, close) {
         sheet.querySelector('#fs-save').addEventListener('click', async () => {
           const start = fromLocalInputValue(sheet.querySelector('#fs').value);
           const end = fromLocalInputValue(sheet.querySelector('#fe').value);
           const targetHours = Math.round(Number(sheet.querySelector('#ft').value));
-          if (!start || !end || end <= start) return toast('El fin debe ser después del inicio.');
-          if (end > Date.now()) return toast('El fin no puede estar en el futuro.');
-          if (end - start > MAX_CUSTOM_HOURS * HOUR) return toast(`Un ayuno no puede durar más de ${MAX_CUSTOM_HOURS} h.`);
-          if (!(targetHours >= 1 && targetHours <= MAX_CUSTOM_HOURS)) return toast('Meta no válida.');
+          if (!start || !end || end <= start) return toast(t('El fin debe ser después del inicio.'));
+          if (end > Date.now()) return toast(t('El fin no puede estar en el futuro.'));
+          if (end - start > MAX_CUSTOM_HOURS * HOUR) return toast(t`Un ayuno no puede durar más de ${MAX_CUSTOM_HOURS} h.`);
+          if (!(targetHours >= 1 && targetHours <= MAX_CUSTOM_HOURS)) return toast(t('Meta no válida.'));
           let next;
           if (isNew) {
             next = { ...state, fasts: [{ id: store.newId(), start, end, targetHours, protocolId: `custom-${targetHours}`, note: '' }, ...state.fasts].sort((x, y) => y.start - x.start) };
@@ -953,10 +959,10 @@ function fastSheet(fast) {
         });
         const del = sheet.querySelector('#fs-del');
         if (del)
-          confirmTap(del, '¿Seguro? Toca otra vez para borrar', async () => {
+          confirmTap(del, t('¿Seguro? Toca otra vez para borrar'), async () => {
             await close();
             commit(store.deleteFast(state, f.id));
-            toast('Ayuno borrado.');
+            toast(t('Ayuno borrado.'));
           });
       },
     },
@@ -966,13 +972,13 @@ function fastSheet(fast) {
 function weightsSheet() {
   const rows = [...state.weights]
     .reverse()
-    .map((w) => `<div class="hist"><div class="main"><b>${w.kg.toFixed(1)} kg</b><div class="when">${esc(cap(formatDay(w.at)))}, ${esc(formatClock(w.at))}</div></div>
-      <button class="icon-btn" data-del-weight="${esc(w.id)}" aria-label="Borrar registro">✕</button></div>`)
+    .map((w) => `<div class="hist"><div class="main">${t`<b>${w.kg.toFixed(1)} kg</b>`}<div class="when">${esc(cap(formatDay(w.at)))}, ${esc(formatClock(w.at))}</div></div>
+      <button class="icon-btn" data-del-weight="${esc(w.id)}" aria-label="${t`Borrar registro`}">✕</button></div>`)
     .join('');
-  openSheet(`<h2>Registros de peso</h2><div>${rows}</div><div class="actions"><button class="btn" data-close>Cerrar</button></div>`, {
+  openSheet(`<h2>${t`Registros de peso`}</h2><div>${rows}</div><div class="actions"><button class="btn" data-close>${t`Cerrar`}</button></div>`, {
     onMount(sheet) {
       sheet.querySelectorAll('[data-del-weight]').forEach((btn) =>
-        confirmTap(btn, 'Borrar', () => {
+        confirmTap(btn, t('Borrar'), () => {
           commit(store.deleteWeight(state, btn.dataset.delWeight));
           btn.closest('.hist').remove();
         }),
@@ -997,23 +1003,23 @@ function startSurvey(dismissable) {
 function profileCard() {
   const p = state.profile;
   if (!p) {
-    return `<div class="card"><p style="margin-top:0">Aún no tienes plan.</p><button class="cta start" id="survey-btn">Hacer mi plan</button></div>`;
+    return `<div class="card"><p style="margin-top:0">${t`Aún no tienes plan.`}</p><button class="cta start" id="survey-btn">${t`Hacer mi plan`}</button></div>`;
   }
   const r = evaluate(p);
   const proto = r.protocolId ? resolveProtocol(r.protocolId) : null;
-  const status = { ok: 'Sin alertas de salud', doctor: 'Habla con tu médico antes de empezar.', stop: 'No se recomienda ayunar sin tu médico.' }[r.status];
-  return `<h2 class="section-title">Mi plan</h2>
+  const status = { ok: t('Sin alertas de salud'), doctor: t('Habla con tu médico antes de empezar.'), stop: t('No se recomienda ayunar sin tu médico.') }[r.status];
+  return `<h2 class="section-title">${t`Mi plan`}</h2>
     <div class="card" id="my-plan">
       ${proto ? `<div class="stat-line"><b>${esc(proto.name)}</b><span class="muted small">${esc(plainProtocol(proto))}</span></div>` : ''}
-      <p class="small muted" style="margin:8px 2px 0">${esc(EXPERIENCE[p.experience].label)} · IMC ${r.bmi?.toFixed(1) ?? '—'} (peso inicial)</p>
+      <p class="small muted" style="margin:8px 2px 0">${t`${esc(EXPERIENCE[p.experience].label)} · IMC ${r.bmi?.toFixed(1) ?? '—'} (peso inicial)`}</p>
       ${r.status === 'ok' ? `<p class="small muted" style="margin:4px 2px 0">${esc(status)}</p>` : `<div class="sv-status ${r.status}" style="margin:12px 0 0"><b>${esc(status)}</b>${reasonsList(r.reasons)}</div>`}
       ${
         proto
-          ? `<details class="fold" style="margin-top:10px"><summary>Cómo avanzar</summary><ol class="sv-plan">${r.plan.map((s) => `<li><b>${esc(s.when)}:</b> ${esc(s.text)}</li>`).join('')}</ol>
-        <div class="src">Fuente: informe general §5, progresión basada en la práctica de los ensayos (fuentes sin comprobar una por una).</div></details>`
+          ? `<details class="fold" style="margin-top:10px"><summary>${t`Cómo avanzar`}</summary><ol class="sv-plan">${r.plan.map((s) => `<li><b>${esc(s.when)}:</b> ${esc(s.text)}</li>`).join('')}</ol>
+        <div class="src">${t`Fuente: informe general §5, progresión basada en la práctica de los ensayos (fuentes sin comprobar una por una).`}</div></details>`
           : ''
       }
-      <button class="btn block" id="survey-btn">Rehacer mi plan</button>
+      <button class="btn block" id="survey-btn">${t`Rehacer mi plan`}</button>
     </div>`;
 }
 
@@ -1061,7 +1067,7 @@ function bind() {
     e.preventDefault();
     try {
       commit(store.addWeight(state, String($('#weight-input').value).replace(',', '.')));
-      toast('Peso guardado.');
+      toast(t('Peso guardado.'));
     } catch (err) {
       toast(err.message);
     }
@@ -1087,10 +1093,10 @@ function bind() {
       onFinish: ({ stars, wave, held }) => {
         resume();
         commit({ ...state, game: { ...state.game, minigames: recordAsedio(state.game.minigames, stars) } });
-        openSheet(`<div class="celebrate"><div class="medal">${held ? '🏰' : '🌫️'}</div><h2 class="epic">${held ? '¡El campamento resistió!' : 'La niebla pasó esta vez'}</h2>
-          <div class="big-num">${held ? '★'.repeat(stars) : `Oleada ${wave}`}</div>
-          <p class="muted">${held ? 'Los restos de la batalla adornan tu Árbol.' : 'Mañana puedes volver a defender.'}</p>
-          <div class="actions"><button class="cta start" data-close>Listo</button></div></div>`);
+        openSheet(`<div class="celebrate"><div class="medal">${held ? '🏰' : '🌫️'}</div><h2 class="epic">${held ? t('¡El campamento resistió!') : t('La niebla pasó esta vez')}</h2>
+          <div class="big-num">${held ? '★'.repeat(stars) : t`Oleada ${wave}`}</div>
+          <p class="muted">${held ? t('Los restos de la batalla adornan tu Árbol.') : t('Mañana puedes volver a defender.')}</p>
+          <div class="actions"><button class="cta start" data-close>${t`Listo`}</button></div></div>`);
         if (held && !reduceMotion) launchConfetti(document.getElementById('confetti'), 120);
       },
     });
@@ -1103,7 +1109,7 @@ function bind() {
       onFinish: ({ tier, score }) => {
         const prev = state.game.minigames.forja.bestTier;
         commit({ ...state, game: { ...state.game, minigames: recordForja(state.game.minigames, tier, score) } });
-        if (tier > prev) toast(`Nueva runa forjada: ${RUNE_NAMES[tier - 1]}. Ya adorna tu Árbol.`);
+        if (tier > prev) toast(t`Nueva runa forjada: ${RUNE_NAMES[tier - 1]}. Ya adorna tu Árbol.`);
       },
     });
   });
@@ -1120,9 +1126,9 @@ function bind() {
         tickTimer = setInterval(tick, 1000);
         const res = recordLuz(state.game.minigames, score);
         commit({ ...state, game: { ...state.game, minigames: res.mg } });
-        openSheet(`<div class="celebrate"><div class="medal">✨</div><h2 class="epic">${res.record ? '¡Nuevo récord!' : 'Luz Errante'}</h2>
-          <div class="big-num">${score}</div><p class="muted">${res.leaves ? `+${res.leaves} ${res.leaves === 1 ? 'hoja' : 'hojas'} para tu Árbol 🍃` : 'Sigue practicando: 100 puntos dan una hoja.'}</p>
-          <div class="actions"><button class="cta start" data-close>Listo</button></div></div>`);
+        openSheet(`<div class="celebrate"><div class="medal">✨</div><h2 class="epic">${res.record ? t('¡Nuevo récord!') : t('Luz Errante')}</h2>
+          <div class="big-num">${score}</div><p class="muted">${res.leaves ? t`+${res.leaves} ${res.leaves === 1 ? t('hoja') : t('hojas')} para tu Árbol 🍃` : t('Sigue practicando: 100 puntos dan una hoja.')}</p>
+          <div class="actions"><button class="cta start" data-close>${t`Listo`}</button></div></div>`);
       },
     });
   });
@@ -1132,7 +1138,7 @@ function bind() {
   $('#skip-boss')?.addEventListener('click', () => commit({ ...state, game: skipRetiredBoss(state.game) }));
   $('#rest-btn')?.addEventListener('click', () => {
     commit({ ...state, game: rest(state.game) });
-    toast('Bendición del Árbol: +5 % en tu próximo ayuno.');
+    toast(t('Bendición del Árbol: +5 % en tu próximo ayuno.'));
     guardianSheet(openSheet, 'rest', Date.now());
   });
   app.querySelectorAll('[data-habit]').forEach((b) =>
@@ -1147,6 +1153,7 @@ function bind() {
       if (bonus) bonus.innerHTML = realm.habitBonusText(Math.round(Math.min(HABIT_BONUS_MAX, n * HABIT_BONUS_EACH) * 100));
     }),
   );
+  bindLangPicker(app);
   $('#export-btn')?.addEventListener('click', () => {
     const d = new Date();
     download(`fastheim-respaldo-${d.toISOString().slice(0, 10)}.json`, store.exportJson(state));
@@ -1159,17 +1166,17 @@ function bind() {
     try {
       next = store.importJson(await file.text());
     } catch (err) {
-      return toast(err.message || 'No se pudo importar.');
+      return toast(err.message || t('No se pudo importar.'));
     }
     const apply = () => {
       const merged = { ...next, profile: next.profile ?? state.profile, settings: { ...next.settings, safetyAcceptedAt: next.settings.safetyAcceptedAt ?? state.settings.safetyAcceptedAt } };
       commit(merged.profile ? store.ensureGame(merged) : merged);
-      toast('Copia importada.');
+      toast(t('Copia importada.'));
     };
     if (!state.fasts.length && !state.active && !state.weights.length) return apply();
     openSheet(
-      `<h2>¿Reemplazar tus datos?</h2><p>La copia sustituye lo que hay en este dispositivo: ${state.fasts.length} ${state.fasts.length === 1 ? 'ayuno' : 'ayunos'}${state.active ? ', tu ayuno en curso' : ''}, tu peso y tu progreso en el Reino.</p>
-      <div class="actions"><button class="btn" data-close>Cancelar</button><button class="btn danger" id="im-go">Reemplazar</button></div>`,
+      `<h2>${t`¿Reemplazar tus datos?`}</h2><p>${t`La copia sustituye lo que hay en este dispositivo: ${state.fasts.length} ${state.fasts.length === 1 ? t('ayuno') : t('ayunos')}${state.active ? t(', tu ayuno en curso') : ''}, tu peso y tu progreso en el Reino.`}</p>
+      <div class="actions"><button class="btn" data-close>${t`Cancelar`}</button><button class="btn danger" id="im-go">${t`Reemplazar`}</button></div>`,
       {
         onMount(sheet, close) {
           sheet.querySelector('#im-go').addEventListener('click', async () => {
@@ -1182,15 +1189,15 @@ function bind() {
   });
   $('#reset-btn')?.addEventListener('click', () =>
     openSheet(
-      `<h2>¿Borrar todo?</h2><p>Se borrarán tu historial, tu peso, tu ayuno en curso y tu progreso en el Reino. Tu plan se conserva. Exporta una copia antes si la quieres guardar.</p>
-      <div class="actions"><button class="btn" data-close>Cancelar</button><button class="btn danger" id="rs-go">Borrar todo</button></div>`,
+      `<h2>${t`¿Borrar todo?`}</h2><p>${t`Se borrarán tu historial, tu peso, tu ayuno en curso y tu progreso en el Reino. Tu plan se conserva. Exporta una copia antes si la quieres guardar.`}</p>
+      <div class="actions"><button class="btn" data-close>${t`Cancelar`}</button><button class="btn danger" id="rs-go">${t`Borrar todo`}</button></div>`,
       {
         onMount(sheet, close) {
           sheet.querySelector('#rs-go').addEventListener('click', async () => {
             await close();
             const blank = { ...store.emptyState(), profile: state.profile, settings: { ...store.emptyState().settings, protocolId: state.settings.protocolId, safetyAcceptedAt: state.settings.safetyAcceptedAt } };
             commit(blank.profile ? store.ensureGame(blank) : blank);
-            toast('Datos borrados.');
+            toast(t('Datos borrados.'));
           });
         },
       },
@@ -1198,7 +1205,7 @@ function bind() {
   );
   $('#notif-btn')?.addEventListener('click', async () => {
     const res = await Notification.requestPermission();
-    toast(res === 'granted' ? 'Aviso activado.' : 'Permiso no concedido.');
+    toast(res === 'granted' ? t('Aviso activado.') : t('Permiso no concedido.'));
     render();
   });
 }
@@ -1223,7 +1230,7 @@ document.addEventListener('visibilitychange', () => {
 social.syncVigil(state.active);
 social.handleAuthRedirect().then((ok) => {
   if (!ok) return;
-  toast('Sesión iniciada en El Gran Consejo.');
+  toast(t('Sesión iniciada en El Gran Consejo.'));
   social.openSocial(ctx(), game());
 });
 if (state.active) goalNotified = Date.now() - state.active.start >= state.active.targetHours * HOUR;

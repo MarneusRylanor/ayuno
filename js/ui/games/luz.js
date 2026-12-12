@@ -1,6 +1,7 @@
 // «Luz Errante»: 60-second game. Guide a spark that absorbs smaller mist and dodges bigger mist.
 // Hitting bigger mist only shrinks you a little; you cannot lose. No boss damage (§10.3).
 import { LUZ } from '../../core/minigames.js';
+import { t } from '../../i18n/index.js';
 
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -12,12 +13,12 @@ export function playLuz({ onStop, onFinish, accent = '#FFB547' }) {
     <div class="game-hud">
       <div class="game-pill" id="lz-time">60</div>
       <div class="game-pill" id="lz-score">0</div>
-      <button class="game-pill stop-chip" id="lz-stop">✋ Detente</button>
+      <button class="game-pill stop-chip" id="lz-stop">${t`✋ Detente`}</button>
     </div>
     <div class="game-intro" id="lz-intro">
-      <div class="epic" style="font-size:30px">Luz Errante</div>
-      <p>Arrastra el dedo para guiar tu chispa. Absorbe la niebla más pequeña que tú y esquiva la más grande.</p>
-      <button class="cta start" id="lz-go">Encender</button>
+      <div class="epic" style="font-size:30px">${t`Luz Errante`}</div>
+      <p>${t`Arrastra el dedo para guiar tu chispa. Absorbe la niebla más pequeña que tú y esquiva la más grande.`}</p>
+      <button class="cta start" id="lz-go">${t`Encender`}</button>
     </div>`;
   document.body.appendChild(root);
   document.body.classList.add('no-scroll');

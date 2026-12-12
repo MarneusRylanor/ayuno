@@ -1,3 +1,4 @@
+import { t, locale } from '../i18n/index.js';
 export const HOUR = 3600 * 1000;
 
 export function hoursBetween(startMs, endMs) {
@@ -15,12 +16,12 @@ export function formatDuration(ms) {
 export function formatHoursShort(hours) {
   const h = Math.floor(hours);
   const m = Math.round((hours - h) * 60);
-  if (m === 60) return `${h + 1} h`;
-  return m ? `${h} h ${m} min` : `${h} h`;
+  if (m === 60) return t`${h + 1} h`;
+  return m ? t`${h} h ${m} min` : t`${h} h`;
 }
 
-const timeFmt = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit' });
-const dayFmt = new Intl.DateTimeFormat('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
+const timeFmt = new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' });
+const dayFmt = new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
 export function formatClock(ms) {
   return timeFmt.format(new Date(ms));

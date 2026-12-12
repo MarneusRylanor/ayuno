@@ -45,7 +45,7 @@ export function createClient({ url, anonKey, fetchFn = globalThis.fetch?.bind(gl
     if (auth) {
       const token = await accessToken();
       if (!token) throw new SocialError('sin_sesion');
-      h.Authorization = `Bearer ${token}`;
+      h.Authorization = /* i18n-ignore */ `Bearer ${token}`;
     }
     // Without a session only the apikey header is sent (works with legacy anon and new publishable keys).
     let res;
@@ -119,7 +119,7 @@ export function createClient({ url, anonKey, fetchFn = globalThis.fetch?.bind(gl
       if (session || !pending) return false;
       let user = null;
       try {
-        const res = await fetchFn(`${base}/auth/v1/user`, { headers: { apikey: anonKey, Authorization: `Bearer ${access}` } });
+        const res = await fetchFn(`${base}/auth/v1/user`, { headers: { apikey: anonKey, Authorization: /* i18n-ignore */ `Bearer ${access}` } });
         user = res.ok ? JSON.parse(await res.text()) : null;
       } catch {
         return false;

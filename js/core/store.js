@@ -1,6 +1,7 @@
 import { cleanProfile } from './survey.js';
 import { normalizeGame, newGame, rankFromProtocol } from './game.js';
 import { resolveProtocol, MIN_CUSTOM_HOURS, MAX_CUSTOM_HOURS } from './protocols.js';
+import { t } from '../i18n/index.js';
 
 // Local-only persistence. Schema is versioned so a native iOS app can import the same JSON export.
 //
@@ -120,7 +121,7 @@ export function importJson(text) {
     parsed = null;
   }
   if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.fasts)) {
-    throw new Error('El archivo no es una copia válida de la app.');
+    throw new Error(t('El archivo no es una copia válida de la app.'));
   }
   return normalize(parsed);
 }
@@ -128,19 +129,19 @@ export function importJson(text) {
 // ---- Pure state transitions (return a new state) ----
 
 export function startFast(state, { start, targetHours, protocolId }) {
-  if (state.active) throw new Error('Ya hay un ayuno en curso.');
+  if (state.active) throw new Error(t('Ya hay un ayuno en curso.'));
   return { ...state, active: { start, targetHours, protocolId } };
 }
 
 export function editActiveStart(state, start, nowMs = Date.now()) {
-  if (!state.active) throw new Error('No hay ayuno en curso.');
-  if (!isNum(start)) throw new Error('Elige una fecha y hora.');
-  if (start > nowMs) throw new Error('El inicio no puede estar en el futuro.');
+  if (!state.active) throw new Error(t('No hay ayuno en curso.'));
+  if (!isNum(start)) throw new Error(t('Elige una fecha y hora.'));
+  if (start > nowMs) throw new Error(t('El inicio no puede estar en el futuro.'));
   return { ...state, active: { ...state.active, start } };
 }
 
 export function endFast(state, end = Date.now()) {
-  if (!state.active) throw new Error('No hay ayuno en curso.');
+  if (!state.active) throw new Error(t('No hay ayuno en curso.'));
   const { start, targetHours, protocolId } = state.active;
   const fast = { id: newId(), start, end: Math.max(end, start), targetHours, protocolId, note: '' };
   return { state: { ...state, active: null, fasts: [fast, ...state.fasts] }, fast };
@@ -154,7 +155,7 @@ export function updateFast(state, id, patch) {
   const fasts = state.fasts.map((f) => {
     if (f.id !== id) return f;
     const next = { ...f, ...patch };
-    if (next.end < next.start) throw new Error('El fin no puede ser antes del inicio.');
+    if (next.end < next.start) throw new Error(t('El fin no puede ser antes del inicio.'));
     return next;
   });
   return { ...state, fasts: fasts.sort((x, y) => y.start - x.start) };
@@ -166,7 +167,7 @@ export function deleteFast(state, id) {
 
 export function addWeight(state, kg, at = Date.now()) {
   const w = cleanWeight({ id: newId(), at, kg: Number(kg) });
-  if (!w) throw new Error('Peso no válido.');
+  if (!w) throw new Error(t('Peso no válido.'));
   return { ...state, weights: [...state.weights, w].sort((x, y) => x.at - y.at) };
 }
 
@@ -176,7 +177,7 @@ export function deleteWeight(state, id) {
 
 export function saveProfile(state, profile, { protocolId, now = Date.now() } = {}) {
   const clean = cleanProfile({ ...profile, completedAt: now });
-  if (!clean) throw new Error('Perfil incompleto.');
+  if (!clean) throw new Error(t('Perfil incompleto.'));
   let next = {
     ...state,
     profile: clean,

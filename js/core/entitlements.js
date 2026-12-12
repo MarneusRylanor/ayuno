@@ -13,6 +13,8 @@
 
 // ---------- Flag ----------
 // provider: null | 'storekit' | 'play' | 'web'. null = no way to buy is connected.
+import { t } from '../i18n/index.js';
+
 export const PAY_CONFIG = Object.freeze({ enabled: false, provider: null });
 
 export const ENTITLEMENT_KEY = 'fastheim.entitlement.v1';
@@ -38,27 +40,27 @@ export const productById = (id) => PRODUCTS.find((p) => p.id === id) ?? null;
 // progress from fasting; it can never be sold either.
 const F = (id, tier, label, extra = {}) => Object.freeze({ id, tier, label, ...extra });
 export const FEATURES = Object.freeze([
-  F('timer', 'free', 'Temporizador y todos los protocolos', { safety: true }),
-  F('safety-content', 'free', 'Quién no debe ayunar y señales de «detente ya»', { safety: true }),
-  F('medical-warnings', 'free', 'Avisos de supervisión médica', { safety: true }),
-  F('evidence-guide', 'free', 'Guía con etiquetas de evidencia', { safety: true }),
-  F('history', 'free', 'Historial y edición de ayunos', { safety: true }),
-  F('weight', 'free', 'Registro de peso y tendencia', { safety: true }),
-  F('backup', 'free', 'Copia y exportación de tus datos', { safety: true }),
-  F('rest', 'free', 'Descanso en el Árbol', { safety: true }),
-  F('game-core', 'free', 'Clase, rango, jefes semanales y Árbol', { fastingProgress: true }),
-  F('social-core', 'free', 'El Gran Consejo: gremios, velas y brasas'),
-  F('moderation', 'free', 'Reportar y bloquear', { safety: true }),
-  F('minigame-luz', 'free', 'Luz Errante'),
-  F('cards-basic', 'free', 'Tarjetas para compartir'),
-  F('minigames-extra', 'plus', 'Forja de Runas y Asedio de la Niebla'),
-  F('cosmetics', 'plus', 'Estandartes, marcos y temas de tarjeta'),
-  F('class-mix', 'plus', 'Mezclar dos clases'),
-  F('stats-advanced', 'plus', 'Estadísticas de constancia por semana y mes'),
-  F('chronicle', 'plus', 'Crónica de temporadas: jefes vencidos y capítulos'),
-  F('guild-found', 'plus', 'Fundar más de un gremio'),
-  F('cloud-sync', 'plus', 'Respaldo en la nube entre dispositivos'),
-  F('watch-faces', 'plus', 'Complicaciones extra en Apple Watch'),
+  F('timer', 'free', t('Temporizador y todos los protocolos'), { safety: true }),
+  F('safety-content', 'free', t('Quién no debe ayunar y señales de «detente ya»'), { safety: true }),
+  F('medical-warnings', 'free', t('Avisos de supervisión médica'), { safety: true }),
+  F('evidence-guide', 'free', t('Guía con etiquetas de evidencia'), { safety: true }),
+  F('history', 'free', t('Historial y edición de ayunos'), { safety: true }),
+  F('weight', 'free', t('Registro de peso y tendencia'), { safety: true }),
+  F('backup', 'free', t('Copia y exportación de tus datos'), { safety: true }),
+  F('rest', 'free', t('Descanso en el Árbol'), { safety: true }),
+  F('game-core', 'free', t('Clase, rango, jefes semanales y Árbol'), { fastingProgress: true }),
+  F('social-core', 'free', t('El Gran Consejo: gremios, velas y brasas')),
+  F('moderation', 'free', t('Reportar y bloquear'), { safety: true }),
+  F('minigame-luz', 'free', t('Luz Errante')),
+  F('cards-basic', 'free', t('Tarjetas para compartir')),
+  F('minigames-extra', 'plus', t('Forja de Runas y Asedio de la Niebla')),
+  F('cosmetics', 'plus', t('Estandartes, marcos y temas de tarjeta')),
+  F('class-mix', 'plus', t('Mezclar dos clases')),
+  F('stats-advanced', 'plus', t('Estadísticas de constancia por semana y mes')),
+  F('chronicle', 'plus', t('Crónica de temporadas: jefes vencidos y capítulos')),
+  F('guild-found', 'plus', t('Fundar más de un gremio')),
+  F('cloud-sync', 'plus', t('Respaldo en la nube entre dispositivos')),
+  F('watch-faces', 'plus', t('Complicaciones extra en Apple Watch')),
 ]);
 
 export const featureById = (id) => FEATURES.find((f) => f.id === id) ?? null;
@@ -123,7 +125,7 @@ export const paywallAvailable = (config = PAY_CONFIG) => Boolean(config?.enabled
 export function referencePrice(product, currency) {
   const amount = product?.reference?.[currency];
   if (!isNum(amount)) return null;
-  const text = currency === 'MXN' ? `$${amount} MXN` : `$${amount.toFixed(2)} USD`;
+  const text = currency === 'MXN' ? /* i18n-ignore */ `$${amount} MXN` : /* i18n-ignore */ `$${amount.toFixed(2)} USD`;
   return { amount, currency, text };
 }
 

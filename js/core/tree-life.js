@@ -3,6 +3,7 @@
 // from long fasts. "Deeds" are the things that send a surge of energy into the Tree.
 import { HOUR, dayKey } from './time.js';
 import { CAP_HOURS, EXCLUDED_FROM_HOURS } from './game.js';
+import { t } from '../i18n/index.js';
 
 // Where energy gathers in each stage's art (fractions of the square image).
 // base: where roots meet; crown: top of the sap flow (null for the seed); spread: root reach.
@@ -89,12 +90,12 @@ export function flowCaption(list) {
   const n = (k) => list.filter((d) => d.kind === k).length;
   const hours = n('hour');
   const parts = [];
-  if (n('fastDone')) parts.push(n('fastDone') === 1 ? 'ayuno cumplido' : `${n('fastDone')} ayunos cumplidos`);
-  if (n('fastEnd')) parts.push(n('fastEnd') === 1 ? 'ayuno registrado' : `${n('fastEnd')} ayunos registrados`);
-  if (hours) parts.push(hours === 1 ? '1 hora de ayuno' : `${hours} horas de ayuno`);
-  if (n('habit')) parts.push(n('habit') === 1 ? '1 hábito' : `${n('habit')} hábitos`);
-  if (n('rest')) parts.push('descanso en el Árbol');
-  return `La savia fluye: ${parts.join(' · ')}`;
+  if (n('fastDone')) parts.push(n('fastDone') === 1 ? t('ayuno cumplido') : t`${n('fastDone')} ayunos cumplidos`);
+  if (n('fastEnd')) parts.push(n('fastEnd') === 1 ? t('ayuno registrado') : t`${n('fastEnd')} ayunos registrados`);
+  if (hours) parts.push(hours === 1 ? t('1 hora de ayuno') : t`${hours} horas de ayuno`);
+  if (n('habit')) parts.push(n('habit') === 1 ? t('1 hábito') : t`${n('habit')} hábitos`);
+  if (n('rest')) parts.push(t('descanso en el Árbol'));
+  return t`La savia fluye: ${parts.join(' · ')}`;
 }
 
 // Deterministic PRNG so the roots keep their shape between renders.

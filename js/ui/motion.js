@@ -1,3 +1,4 @@
+import { locale } from '../i18n/index.js';
 // Motion layer: screen transitions, staggered entrances, count-ups, press feedback,
 // sparks and screen shake. Everything is a no-op under prefers-reduced-motion.
 
@@ -51,7 +52,7 @@ export function countUp(root, duration = 900) {
   els.forEach((el) => {
     const to = Number(el.dataset.count);
     if (!Number.isFinite(to)) return;
-    const fmt = (n) => Math.round(n).toLocaleString('es-MX');
+    const fmt = (n) => Math.round(n).toLocaleString(locale());
     if (reduceMotion() || to === 0) {
       el.textContent = fmt(to);
       return;

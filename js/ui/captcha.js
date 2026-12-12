@@ -1,5 +1,7 @@
 // Cloudflare Turnstile for the sign-in email. OFF while config.TURNSTILE_SITE_KEY is empty:
 // nothing is loaded and nothing is shown. Turn it on together with CAPTCHA protection in Supabase.
+import { t } from '../i18n/index.js';
+
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 let scriptP = null;
 
@@ -41,7 +43,7 @@ export function mountCaptcha(el, siteKey, onChange = () => {}) {
       });
     })
     .catch(() => {
-      el.textContent = 'No se pudo cargar la comprobación. Revisa tu conexión e inténtalo de nuevo.';
+      el.textContent = t('No se pudo cargar la comprobación. Revisa tu conexión e inténtalo de nuevo.');
     });
   return {
     enabled: true,

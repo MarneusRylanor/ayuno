@@ -13,6 +13,7 @@
 import { HOUR, dayKey } from './time.js';
 import { emptyMinigames, normalizeMinigames } from './minigames.js';
 import { SEASON_CONFIG, WEAKNESS_BONUS, seasonWeek, bossImg } from './seasons.js';
+import { t } from '../i18n/index.js';
 
 export const CAP_HOURS = 16;
 export const EXCLUDED_FROM_HOURS = 48;
@@ -31,24 +32,24 @@ function gendered(obj, male, female = male) {
   return obj;
 }
 // «Velador» / «Veladora»: what the app calls the player.
-export const heroWord = (gender = GENDER) => pick({ male: 'Velador', female: 'Veladora' }, gender);
+export const heroWord = (gender = GENDER) => pick({ male: t('Velador'), female: t('Veladora') }, gender);
 
 // ---------- Classes (§4) ----------
 // rates: points per hour for [0-12), [12-14), [14-16].
 export const CLASSES = {
-  brasas: gendered({ id: 'brasas', short: 'Mago', resource: 'Maná', icon: '🔥', rates: [1.5, 2, 2], blurb: 'Gana más en las primeras horas. Cada ayuno cuenta mucho desde el día 1.', recommended: true }, 'Tejedor de Brasas', 'Tejedora de Brasas'),
-  alba: gendered({ id: 'alba', short: 'Guerrero', resource: 'Fuerza', icon: '🛡️', rates: [1, 3, 3.5], blurb: 'Gana más entre 12 y 16 h. Recompensa llegar a la meta.' }, 'Escudo del Alba'),
-  oraculo: gendered({ id: 'oraculo', short: 'Sabio', resource: 'Sabiduría', icon: '🌿', rates: [1, 1.5, 1.5], blurb: 'Menos por hora, más por hábitos de salud.' }, 'Oráculo del Bosque'),
-  cazador: gendered({ id: 'cazador', short: 'Explorador', resource: 'Temple', icon: '🏹', rates: [1, 2, 2.5], blurb: 'Bono por constancia: horario estable y días encadenados.' }, 'Cazador de Niebla', 'Cazadora de Niebla'),
+  brasas: gendered({ id: 'brasas', short: t('Mago'), resource: t('Maná'), icon: '🔥', rates: [1.5, 2, 2], blurb: t('Gana más en las primeras horas. Cada ayuno cuenta mucho desde el día 1.'), recommended: true }, t('Tejedor de Brasas'), t('Tejedora de Brasas')),
+  alba: gendered({ id: 'alba', short: t('Guerrero'), resource: t('Fuerza'), icon: '🛡️', rates: [1, 3, 3.5], blurb: t('Gana más entre 12 y 16 h. Recompensa llegar a la meta.') }, t('Escudo del Alba')),
+  oraculo: gendered({ id: 'oraculo', short: t('Sabio'), resource: t('Sabiduría'), icon: '🌿', rates: [1, 1.5, 1.5], blurb: t('Menos por hora, más por hábitos de salud.') }, t('Oráculo del Bosque')),
+  cazador: gendered({ id: 'cazador', short: t('Explorador'), resource: t('Temple'), icon: '🏹', rates: [1, 2, 2.5], blurb: t('Bono por constancia: horario estable y días encadenados.') }, t('Cazador de Niebla'), t('Cazadora de Niebla')),
 };
 
 export const MIXES = {
-  'alba+brasas': { male: 'Espada de Brasa', female: 'Espada de Brasa' },
-  'brasas+oraculo': { male: 'Archimago del Bosque', female: 'Archimaga del Bosque' },
-  'brasas+cazador': { male: 'Arquero Arcano', female: 'Arquera Arcana' },
-  'alba+oraculo': { male: 'Paladín del Roble', female: 'Paladina del Roble' },
-  'alba+cazador': { male: 'Centinela de Hierro', female: 'Centinela de Hierro' },
-  'cazador+oraculo': { male: 'Druida de la Niebla', female: 'Druida de la Niebla' },
+  'alba+brasas': { male: t('Espada de Brasa'), female: t('Espada de Brasa') },
+  'brasas+oraculo': { male: t('Archimago del Bosque'), female: t('Archimaga del Bosque') },
+  'brasas+cazador': { male: t('Arquero Arcano'), female: t('Arquera Arcana') },
+  'alba+oraculo': { male: t('Paladín del Roble'), female: t('Paladina del Roble') },
+  'alba+cazador': { male: t('Centinela de Hierro'), female: t('Centinela de Hierro') },
+  'cazador+oraculo': { male: t('Druida de la Niebla'), female: t('Druida de la Niebla') },
 };
 
 export function mixKey(a, b) {
@@ -64,10 +65,10 @@ export function classInfo(spec, gender = GENDER) {
       id: mixKey(a.id, b.id),
       parts: [a.id, b.id],
       name: pick(MIXES[mixKey(a.id, b.id)], gender),
-      resource: `${a.resource} y ${b.resource}`,
+      resource: t`${a.resource} y ${b.resource}`,
       icon: `${a.icon}${b.icon}`,
       rates: a.rates.map((r, i) => Math.max(r, b.rates[i]) * 0.9),
-      blurb: `Mezcla de ${pick(a.names, gender)} y ${pick(b.names, gender)}: la mejor curva de cada tramo, con un 10 % menos.`,
+      blurb: t`Mezcla de ${pick(a.names, gender)} y ${pick(b.names, gender)}: la mejor curva de cada tramo, con un 10 % menos.`,
     };
   }
   const c = CLASSES[parts[0]] ?? CLASSES.brasas;
@@ -93,19 +94,19 @@ export const gameHours = (fast) => Math.min((fast.end - fast.start) / HOUR, CAP_
 
 // ---------- Ranks (§6.2, §6.3) ----------
 export const RANKS = [
-  gendered({ id: 'aprendiz', goal: 12, factor: 1.5, act: 0 }, 'Aprendiz'),
-  gendered({ id: 'escudero', goal: 14, factor: 1.2, act: 1 }, 'Escudero', 'Escudera'),
-  gendered({ id: 'caballero', goal: 16, factor: 1.0, act: 2 }, 'Caballero de la Vela', 'Dama de la Vela'),
+  gendered({ id: 'aprendiz', goal: 12, factor: 1.5, act: 0 }, t('Aprendiz')),
+  gendered({ id: 'escudero', goal: 14, factor: 1.2, act: 1 }, t('Escudero'), t('Escudera')),
+  gendered({ id: 'caballero', goal: 16, factor: 1.0, act: 2 }, t('Caballero de la Vela'), t('Dama de la Vela')),
 ];
 export const rankInfo = (id) => RANKS.find((r) => r.id === id) ?? RANKS[0];
 export const rankName = (id, gender = GENDER) => pick(rankInfo(id).names, gender);
 
 export const READY_CHECK = [
-  'No tengo mareos ni palpitaciones.',
-  'Duermo bien.',
-  'Mi entrenamiento no ha bajado.',
-  'No tengo atracones al abrir la ventana.',
-  'No me obsesiono con la comida.',
+  t('No tengo mareos ni palpitaciones.'),
+  t('Duermo bien.'),
+  t('Mi entrenamiento no ha bajado.'),
+  t('No tengo atracones al abrir la ventana.'),
+  t('No me obsesiono con la comida.'),
 ];
 
 export function rankFromProtocol(protocolId) {
@@ -114,12 +115,12 @@ export function rankFromProtocol(protocolId) {
 
 // ---------- Habits (§5) ----------
 export const HABITS = [
-  { id: 'protein', name: 'Abrí el ayuno con proteína', attr: 'Vigor', icon: '🍳' },
-  { id: 'strength', name: 'Sesión de fuerza', attr: 'Vigor', icon: '🏋️' },
-  { id: 'water', name: 'Agua y sal en el ayuno', attr: 'Resistencia', icon: '💧' },
-  { id: 'sleep', name: 'Dormí bien', attr: 'Resistencia', icon: '🌙' },
-  { id: 'move', name: 'Caminé o me moví', attr: 'Resistencia', icon: '🚶' },
-  { id: 'signals', name: 'Chequeo de señales: sin mareos ni palpitaciones', attr: 'Temple interior', icon: '🫀' },
+  { id: 'protein', name: t('Abrí el ayuno con proteína'), attr: t('Vigor'), icon: '🍳' },
+  { id: 'strength', name: t('Sesión de fuerza'), attr: t('Vigor'), icon: '🏋️' },
+  { id: 'water', name: t('Agua y sal en el ayuno'), attr: t('Resistencia'), icon: '💧' },
+  { id: 'sleep', name: t('Dormí bien'), attr: t('Resistencia'), icon: '🌙' },
+  { id: 'move', name: t('Caminé o me moví'), attr: t('Resistencia'), icon: '🚶' },
+  { id: 'signals', name: t('Chequeo de señales: sin mareos ni palpitaciones'), attr: t('Temple interior'), icon: '🫀' },
 ];
 export const HABIT_BONUS_EACH = 0.025;
 export const HABIT_BONUS_MAX = 0.15;
@@ -150,28 +151,28 @@ export function attributes(game) {
 // ---------- Bosses (§8) ----------
 export const ACTS = [
   {
-    name: 'Acto I: La Linde',
+    name: t('Acto I: La Linde'),
     bosses: [
-      { id: 'grumbo', name: 'Grumbo, el Trasgo de las Velas Apagadas', icon: '👺', story: 'Roba las velas del campamento.', fasts: 4 },
-      { id: 'polilla', name: 'La Polilla de Ceniza', icon: '🦋', story: 'Apaga la luz en cuanto el guardia se distrae.', fasts: 4 },
-      { id: 'bruma', name: 'Bruma, el Lobo sin Sombra', icon: '🐺', story: 'Merodea la linde de noche.', fasts: 4 },
+      { id: 'grumbo', name: t('Grumbo, el Trasgo de las Velas Apagadas'), icon: '👺', story: t('Roba las velas del campamento.'), fasts: 4 },
+      { id: 'polilla', name: t('La Polilla de Ceniza'), icon: '🦋', story: t('Apaga la luz en cuanto el guardia se distrae.'), fasts: 4 },
+      { id: 'bruma', name: t('Bruma, el Lobo sin Sombra'), icon: '🐺', story: t('Merodea la linde de noche.'), fasts: 4 },
     ],
   },
   {
-    name: 'Acto II: El Paso de Hierro',
+    name: t('Acto II: El Paso de Hierro'),
     bosses: [
-      { id: 'ortiga', name: 'Ortiga, la Bruja del Puente', icon: '🧙', story: 'Cobra peaje con acertijos.', fasts: 4 },
-      { id: 'golem', name: 'El Gólem de Pizarra', icon: '🗿', story: 'Lento, pero no se rinde.', fasts: 4 },
-      { id: 'varkha', name: 'Varkha, Reina de los Cuervos', icon: '🐦‍⬛', story: 'Espía el reino desde las torres.', fasts: 4 },
-      { id: 'hueco', name: 'El Caballero Hueco', icon: '⚔️', story: 'Armadura vacía que custodia el paso.', fasts: 4 },
+      { id: 'ortiga', name: t('Ortiga, la Bruja del Puente'), icon: '🧙', story: t('Cobra peaje con acertijos.'), fasts: 4 },
+      { id: 'golem', name: t('El Gólem de Pizarra'), icon: '🗿', story: t('Lento, pero no se rinde.'), fasts: 4 },
+      { id: 'varkha', name: t('Varkha, Reina de los Cuervos'), icon: '🐦‍⬛', story: t('Espía el reino desde las torres.'), fasts: 4 },
+      { id: 'hueco', name: t('El Caballero Hueco'), icon: '⚔️', story: t('Armadura vacía que custodia el paso.'), fasts: 4 },
     ],
   },
   {
-    name: 'Acto III: La Ciudadela de Niebla',
+    name: t('Acto III: La Ciudadela de Niebla'),
     bosses: [
-      { id: 'sirvaeth', name: 'Sirvaeth, la Sierpe del Foso', icon: '🐍', story: 'Primer jefe en 16 h.', fasts: 4 },
-      { id: 'heraldo', name: 'El Heraldo de las Mil Campanas', icon: '🔔', story: 'Confunde a todos con su ruido.', fasts: 4 },
-      { id: 'mordain', name: 'Mordaín, Señor de la Niebla', icon: '🌫️', story: 'Cierre del primer ciclo.', fasts: 5 },
+      { id: 'sirvaeth', name: t('Sirvaeth, la Sierpe del Foso'), icon: '🐍', story: t('Primer jefe en 16 h.'), fasts: 4 },
+      { id: 'heraldo', name: t('El Heraldo de las Mil Campanas'), icon: '🔔', story: t('Confunde a todos con su ruido.'), fasts: 4 },
+      { id: 'mordain', name: t('Mordaín, Señor de la Niebla'), icon: '🌫️', story: t('Cierre del primer ciclo.'), fasts: 5 },
     ],
   },
 ];
@@ -230,8 +231,8 @@ function valueAt(history, t, fallback) {
 
 // ---------- Loot & Tree (§9) ----------
 const LOOT = {
-  restos: ['cenizas', 'escamas', 'plumas', 'hierro', 'polvo de luna', 'ámbar'],
-  cosmetics: ['Hoja de plata', 'Fruto de brasa', 'Runa del alba', 'Hoja de niebla', 'Fruto de roble', 'Runa del cuervo', 'Hoja dorada', 'Runa de la sierpe'],
+  restos: ['cenizas', 'escamas', 'plumas', 'hierro', t('polvo de luna'), t('ámbar')],
+  cosmetics: [t('Hoja de plata'), t('Fruto de brasa'), t('Runa del alba'), t('Hoja de niebla'), t('Fruto de roble'), t('Runa del cuervo'), t('Hoja dorada'), t('Runa de la sierpe')],
 };
 function hash(str) {
   let h = 2166136261;
@@ -244,11 +245,11 @@ export function lootFor(bossId, ws) {
 }
 
 export const TREE_STAGES = [
-  { min: 0, name: 'Semilla', slug: 'semilla', icon: '🌰' },
-  { min: 1, name: 'Brote', slug: 'brote', icon: '🌱' },
-  { min: 3, name: 'Árbol joven', slug: 'arbol-joven', icon: '🌿' },
-  { min: 6, name: 'Roble de la Vela', slug: 'roble-de-la-vela', icon: '🌳' },
-  { min: 10, name: 'Árbol Ancestral', slug: 'arbol-ancestral', icon: '🌲' },
+  { min: 0, name: t('Semilla'), slug: 'semilla', icon: '🌰' },
+  { min: 1, name: t('Brote'), slug: 'brote', icon: '🌱' },
+  { min: 3, name: t('Árbol joven'), slug: 'arbol-joven', icon: '🌿' },
+  { min: 6, name: t('Roble de la Vela'), slug: 'roble-de-la-vela', icon: '🌳' },
+  { min: 10, name: t('Árbol Ancestral'), slug: 'arbol-ancestral', icon: '🌲' },
 ];
 // Stage art (docs/img/tree/README.md). size: 512 or 256.
 export function treeImage(stage, size = 512) {
@@ -507,8 +508,8 @@ export function rankOffer(game, history, now = Date.now()) {
 
 // ---------- Transitions ----------
 export function setClass(game, spec, now = Date.now()) {
-  if (!canChangeClass(game, now)) throw new Error('Puedes cambiar de clase una vez por semana.');
-  if (spec.includes('+') && !canMix(game, now)) throw new Error(`La clase doble se desbloquea al llegar a ${rankInfo('escudero').name}.`);
+  if (!canChangeClass(game, now)) throw new Error(t('Puedes cambiar de clase una vez por semana.'));
+  if (spec.includes('+') && !canMix(game, now)) throw new Error(t`La clase doble se desbloquea al llegar a ${rankInfo('escudero').name}.`);
   return { ...game, classHistory: [...game.classHistory, { at: now, value: classInfo(spec).id }] };
 }
 export function setRank(game, rankId, now = Date.now()) {

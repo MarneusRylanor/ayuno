@@ -1,9 +1,10 @@
 // Share-card renderer (canvas → PNG) and the share sheet.
 import { APP_NAME, INVITE_URL, CAPTIONS, FORMATS, availableCards, isSafeCardText } from '../core/cards.js';
+import { t } from '../i18n/index.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
-const SANS = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const SERIF = /* i18n-ignore */ '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
+const SANS = /* i18n-ignore */ '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
 function wrap(ctx, text, maxWidth) {
   const words = String(text).split(/\s+/);
@@ -126,7 +127,7 @@ export function renderCard(card, format = 'story', caption = '') {
   ctx.fillText(APP_NAME, w / 2, h - (story ? 190 : 130));
   ctx.fillStyle = '#A9B0C7';
   ctx.font = `500 ${story ? 32 : 28}px ${SANS}`;
-  ctx.fillText(`Únete: ${INVITE_URL}`, w / 2, h - (story ? 135 : 85));
+  ctx.fillText(t`Únete: ${INVITE_URL}`, w / 2, h - (story ? 135 : 85));
   return c;
 }
 
@@ -135,7 +136,7 @@ async function shareCanvas(canvas, name, toast) {
   const file = new File([blob], `${name}.png`, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], text: `Únete a la guardia: https://${INVITE_URL}/` });
+      await navigator.share({ files: [file], text: t`Únete a la guardia: https://${INVITE_URL}/` });
       return;
     } catch (e) {
       if (e?.name === 'AbortError') return;
@@ -149,25 +150,25 @@ async function shareCanvas(canvas, name, toast) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
-  toast?.('Imagen guardada.');
+  toast?.(t('Imagen guardada.'));
 }
 
 export function shareSheet(ctx, derived, { kind = null } = {}) {
   const cards = availableCards(ctx.state, derived);
-  if (!cards.length) return ctx.toast('Aún no hay nada que compartir.');
+  if (!cards.length) return ctx.toast(t('Aún no hay nada que compartir.'));
   let card = cards.find((c) => c.kind === kind) ?? cards[0];
   let format = 'story';
   let caption = CAPTIONS[0];
   ctx.openSheet(
-    `<h2 class="epic">Compartir</h2>
+    `<h2 class="epic">${t`Compartir`}</h2>
     <div class="share-kinds">${cards.map((c) => `<button class="chip ${c.id === card.id ? 'sel' : ''}" data-card="${esc(c.id)}">${c.icon} ${esc(c.kicker)}</button>`).join('')}</div>
-    <div class="share-preview"><img id="sh-img" alt="Vista previa de la tarjeta"></div>
+    <div class="share-preview"><img id="sh-img" alt="${t`Vista previa de la tarjeta`}"></div>
     <div class="row" style="margin:10px 0">${Object.entries(FORMATS).map(([k, f]) => `<button class="btn ${k === format ? 'primary' : ''}" style="flex:1" data-format="${k}">${esc(f.label)}</button>`).join('')}</div>
-    <label class="field" for="sh-cap">Frase</label>
-    <select class="input" id="sh-cap" style="width:100%">${CAPTIONS.map((t) => `<option>${esc(t)}</option>`).join('')}<option value="">Sin frase</option><option value="__own">Escribir la mía…</option></select>
-    <input class="input" id="sh-own" maxlength="80" placeholder="Tu frase (sin peso ni horas)" style="width:100%;margin-top:8px;display:none">
-    <p class="muted small">Las tarjetas nunca muestran tu peso ni ayunos de más de 16 h.</p>
-    <div class="actions"><button class="cta start" id="sh-go">Compartir</button><button class="btn" data-close>Cerrar</button></div>`,
+    <label class="field" for="sh-cap">${t`Frase`}</label>
+    <select class="input" id="sh-cap" style="width:100%">${CAPTIONS.map((t) => `<option>${esc(t)}</option>`).join('')}<option value="">${t`Sin frase`}</option><option value="__own">${t`Escribir la mía…`}</option></select>
+    <input class="input" id="sh-own" maxlength="80" placeholder="${t`Tu frase (sin peso ni horas)`}" style="width:100%;margin-top:8px;display:none">
+    <p class="muted small">${t`Las tarjetas nunca muestran tu peso ni ayunos de más de 16 h.`}</p>
+    <div class="actions"><button class="cta start" id="sh-go">${t`Compartir`}</button><button class="btn" data-close>${t`Cerrar`}</button></div>`,
     {
       onMount(sheet) {
         const img = sheet.querySelector('#sh-img');
@@ -203,7 +204,7 @@ export function shareSheet(ctx, derived, { kind = null } = {}) {
           draw();
         });
         sheet.querySelector('#sh-go').addEventListener('click', () => {
-          if (!isSafeCardText(caption)) return ctx.toast('La frase no puede incluir peso, medidas, ayunos de más de 16 h ni temas de salud.');
+          if (!isSafeCardText(caption)) return ctx.toast(t('La frase no puede incluir peso, medidas, ayunos de más de 16 h ni temas de salud.'));
           shareCanvas(canvas, `ayuno-${card.kind}`, ctx.toast);
         });
         draw();

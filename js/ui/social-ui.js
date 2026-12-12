@@ -8,9 +8,10 @@ import * as G from '../core/game.js';
 import * as safety from '../content/safety.js';
 import { hpBar } from './realm.js';
 import { mountCaptcha } from './captcha.js';
+import { t, locale } from '../i18n/index.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (n) => (Math.round(Number(n) * 10) / 10).toLocaleString('es-MX');
+const fmt = (n) => (Math.round(Number(n) * 10) / 10).toLocaleString(locale());
 const PREFS_KEY = 'ayuno.social.prefs.v1';
 // Titles follow each person's gender. Other people's rows carry `gender` once the
 // social layer publishes it; until then their titles use the masculine form.
@@ -81,14 +82,14 @@ const classLabel = (spec, gender = G.currentGender()) => {
   const c = G.classInfo(spec || 'brasas', gender);
   return `${c.icon} ${esc(c.name)}`;
 };
-const bossName = (key) => G.ACTS.flatMap((a) => a.bosses).find((b) => b.id === key) ?? { name: 'Jefe del gremio', icon: '👹' };
+const bossName = (key) => G.ACTS.flatMap((a) => a.bosses).find((b) => b.id === key) ?? { name: t('Jefe del gremio'), icon: '👹' };
 const treeIndex = (defeated) => Math.max(0, G.TREE_STAGES.indexOf(G.TREE_STAGES.filter((t) => defeated >= t.min).pop()));
 
 // Entry card for the Reino tab.
 export function entryCard() {
   return `<button class="card social-entry" id="social-btn">
     <div class="ro-i">🕯️</div>
-    <div><b>El Gran Consejo</b><div class="small muted">Amigos, gremios y crónicas.</div></div>
+    <div>${t`<b>El Gran Consejo</b>`}<div class="small muted">${t`Amigos, gremios y crónicas.`}</div></div>
   </button>`;
 }
 
@@ -127,7 +128,7 @@ export function openSocial(ctx, derived) {
           } catch (err) {
             fail(err);
             if (!a.client.isSignedIn()) return renderGate();
-            return show(`<h2>El Gran Consejo</h2><p class="muted">${esc(err.message)}</p><div class="actions"><button class="btn" data-close>Cerrar</button></div>`);
+            return show(`<h2>${t`El Gran Consejo`}</h2><p class="muted">${esc(err.message)}</p><div class="actions"><button class="btn" data-close>${t`Cerrar`}</button></div>`);
           }
         }
         if (!ui.profile) return renderCreateProfile();
@@ -163,36 +164,36 @@ export function openSocial(ctx, derived) {
         const returning = prefs().gateAccepted === true;
         const notices = `
           <div class="card soc-safety">
-            <b>Antes de entrar</b>
-            <p class="small" style="margin:6px 0">No ayunes sin supervisión de tu médico si estás en alguno de estos casos:</p>
+            ${t`<b>Antes de entrar</b>`}
+            <p class="small" style="margin:6px 0">${t`No ayunes sin supervisión de tu médico si estás en alguno de estos casos:`}</p>
             <ul class="small">${[...safety.NOT_RECOMMENDED, ...safety.MEDICAL_SUPERVISION].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-            <p class="small" style="margin:6px 0"><b>Detente ya</b> si notas: ${esc(safety.STOP_NOW.join('; ').toLowerCase())}. ${esc(safety.STOP_NOW_ACTION)}</p>
+            <p class="small" style="margin:6px 0">${t`<b>Detente ya</b> si notas:`} ${esc(safety.STOP_NOW.join('; ').toLowerCase())}. ${esc(safety.STOP_NOW_ACTION)}</p>
           </div>
           <div class="card small">
-            <b>Tu privacidad</b>
+            ${t`<b>Tu privacidad</b>`}
             <ul>
-              <li>Tu peso, tus medidas y tus respuestas de salud nunca salen de este teléfono.</li>
-              <li>Tus amigos y tu gremio ven tu personaje, tus jefes, tu Árbol y si cumpliste tu meta. Nunca tus horas exactas.</li>
-              <li>Puedes borrar tu cuenta social cuando quieras.</li>
+              <li>${t`Tu peso, tus medidas y tus respuestas de salud nunca salen de este teléfono.`}</li>
+              <li>${t`Tus amigos y tu gremio ven tu personaje, tus jefes, tu Árbol y si cumpliste tu meta. Nunca tus horas exactas.`}</li>
+              <li>${t`Puedes borrar tu cuenta social cuando quieras.`}</li>
             </ul>
           </div>
           ${rulesBlock()}`;
-        show(`<h2>El Gran Consejo</h2>
-          <p class="muted">Comparte la historia de tu personaje con amigos y gremios. Aquí nadie compite por horas: solo cuenta la constancia.</p>
+        show(`<h2>${t`El Gran Consejo`}</h2>
+          <p class="muted">${t`Comparte la historia de tu personaje con amigos y gremios. Aquí nadie compite por horas: solo cuenta la constancia.`}</p>
           ${
             returning
-              ? `<details class="card small"><summary><b>Avisos de salud, privacidad y reglas</b></summary>${notices}</details>`
+              ? `<details class="card small"><summary>${t`<b>Avisos de salud, privacidad y reglas</b>`}</summary>${notices}</details>`
               : `${notices}
-          <label class="opt"><input type="checkbox" id="soc-adult"><span class="opt-body"><b>Tengo 18 años o más</b></span><span class="opt-mark"></span></label>
-          <label class="opt"><input type="checkbox" id="soc-ack"><span class="opt-body"><b>Leí quién no debe ayunar sin médico, las señales para detenerme y las reglas</b></span><span class="opt-mark"></span></label>`
+          <label class="opt"><input type="checkbox" id="soc-adult"><span class="opt-body">${t`<b>Tengo 18 años o más</b>`}</span><span class="opt-mark"></span></label>
+          <label class="opt"><input type="checkbox" id="soc-ack"><span class="opt-body">${t`<b>Leí quién no debe ayunar sin médico, las señales para detenerme y las reglas</b>`}</span><span class="opt-mark"></span></label>`
           }
           <form id="soc-email-form" novalidate>
-            <label class="field" for="soc-email">Tu correo</label>
-            <input class="input" style="width:100%" id="soc-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="tu@correo.com" value="${esc(ui.email)}">
+            <label class="field" for="soc-email">${t`Tu correo`}</label>
+            <input class="input" style="width:100%" id="soc-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="${t`tu@correo.com`}" value="${esc(ui.email)}">
             <div class="small soc-suggest" id="soc-suggest" aria-live="polite"></div>
-            <p class="small muted" style="margin:6px 0 0">Te mandamos un código de 6 dígitos. Sin contraseñas.</p>
+            <p class="small muted" style="margin:6px 0 0">${t`Te mandamos un código de 6 dígitos. Sin contraseñas.`}</p>
             <div id="soc-captcha" style="margin-top:10px"></div>
-            <div class="actions"><button class="btn primary" type="submit" id="soc-send" disabled>Enviar código</button><button class="btn" type="button" data-close>Ahora no</button></div>
+            <div class="actions"><button class="btn primary" type="submit" id="soc-send" disabled>${t`Enviar código`}</button><button class="btn" type="button" data-close>${t`Ahora no`}</button></div>
           </form>`);
         const send = root.querySelector('#soc-send');
         const emailEl = root.querySelector('#soc-email');
@@ -202,7 +203,7 @@ export function openSocial(ctx, derived) {
         const upd = () => {
           send.disabled = !(accepted() && R.looksLikeEmail(emailEl.value) && (!captcha.enabled || captcha.token()));
           const sug = R.suggestEmail(emailEl.value);
-          suggestEl.innerHTML = sug ? `¿Quisiste decir <button type="button" class="link" id="soc-sug">${esc(sug)}</button>?` : '';
+          suggestEl.innerHTML = sug ? `${t`¿Quisiste decir`} <button type="button" class="link" id="soc-sug">${esc(sug)}</button>?` : '';
           suggestEl.querySelector('#soc-sug')?.addEventListener('click', () => {
             emailEl.value = sug;
             upd();
@@ -217,11 +218,11 @@ export function openSocial(ctx, derived) {
           run(async () => {
             ui.email = R.normalizeEmail(emailEl.value);
             send.disabled = true;
-            send.textContent = 'Enviando…';
+            send.textContent = t('Enviando…');
             try {
               await getApi().client.sendCode(ui.email, returnUrl(), captcha.token());
             } finally {
-              send.textContent = 'Enviar código';
+              send.textContent = t('Enviar código');
               send.disabled = false;
               captcha.reset();
             }
@@ -235,18 +236,18 @@ export function openSocial(ctx, derived) {
 
       // ---- Code step: show where it went, accept paste, resend with a countdown ----
       function renderCode() {
-        show(`<h2>Revisa tu correo</h2>
-          <p>Mandamos un código a</p>
-          <div class="soc-email-sent"><b>${esc(ui.email)}</b> <button class="link" id="soc-back">Cambiar</button></div>
-          <p class="small muted">Busca el correo «Tu código para El Gran Consejo». Si no llega en un minuto, revisa Spam.</p>
+        show(`<h2>${t`Revisa tu correo`}</h2>
+          <p>${t`Mandamos un código a`}</p>
+          <div class="soc-email-sent"><b>${esc(ui.email)}</b> <button class="link" id="soc-back">${t`Cambiar`}</button></div>
+          <p class="small muted">${t`Busca el correo «Tu código para El Gran Consejo». Si no llega en un minuto, revisa Spam.`}</p>
           <form id="soc-code-form" novalidate>
-            <label class="field" for="soc-code">Código de 6 dígitos</label>
+            <label class="field" for="soc-code">${t`Código de 6 dígitos`}</label>
             <input class="input soc-otp" id="soc-code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" placeholder="••••••" autofocus>
-            <div class="actions"><button class="btn primary" type="submit" id="soc-verify" disabled>Entrar</button></div>
+            <div class="actions"><button class="btn primary" type="submit" id="soc-verify" disabled>${t`Entrar`}</button></div>
           </form>
           <div id="soc-captcha" style="margin:10px 0"></div>
           <button class="btn block" id="soc-resend" disabled></button>
-          <p class="small muted">¿Te llegó un enlace en lugar de código? Ábrelo en este mismo dispositivo.</p>`);
+          <p class="small muted">${t`¿Te llegó un enlace en lugar de código? Ábrelo en este mismo dispositivo.`}</p>`);
         const code = root.querySelector('#soc-code');
         const verify = root.querySelector('#soc-verify');
         const resend = root.querySelector('#soc-resend');
@@ -255,7 +256,7 @@ export function openSocial(ctx, derived) {
           if (!resend.isConnected) return clearInterval(timer);
           const wait = R.resendWait(ui.sentAt);
           resend.disabled = wait > 0 || (captcha.enabled && !captcha.token());
-          resend.textContent = wait > 0 ? `Enviar de nuevo en ${wait} s` : 'Enviar de nuevo';
+          resend.textContent = wait > 0 ? t`Enviar de nuevo en ${wait} s` : t('Enviar de nuevo');
           return undefined;
         };
         const timer = setInterval(tick, 1000);
@@ -263,7 +264,7 @@ export function openSocial(ctx, derived) {
         const submit = () =>
           run(async () => {
             verify.disabled = true;
-            verify.textContent = 'Entrando…';
+            verify.textContent = t('Entrando…');
             try {
               await getApi().client.verifyCode(ui.email, code.value);
             } catch (err) {
@@ -271,7 +272,7 @@ export function openSocial(ctx, derived) {
               code.focus();
               throw err;
             } finally {
-              verify.textContent = 'Entrar';
+              verify.textContent = t('Entrar');
               verify.disabled = R.onlyDigits(code.value).length !== 6;
             }
             clearInterval(timer);
@@ -290,11 +291,11 @@ export function openSocial(ctx, derived) {
         resend.addEventListener('click', () =>
           run(async () => {
             resend.disabled = true;
-            resend.textContent = 'Enviando…';
+            resend.textContent = t('Enviando…');
             try {
               await getApi().client.sendCode(ui.email, returnUrl(), captcha.token());
               ui.sentAt = Date.now();
-              ctx.toast('Código nuevo enviado. Usa el del último correo.');
+              ctx.toast(t('Código nuevo enviado. Usa el del último correo.'));
             } finally {
               captcha.reset();
               tick();
@@ -311,21 +312,21 @@ export function openSocial(ctx, derived) {
 
       // ---- Create profile ----
       function renderCreateProfile() {
-        show(`<h2>Tu personaje en el Consejo</h2>
-          <p class="muted">Tu clase, rango y Poder salen del juego. Elige cómo te verán.</p>
-          <label class="field" for="soc-name">Nombre visible</label>
-          <input class="input" style="width:100%" id="soc-name" maxlength="40" placeholder="Ana la Valiente">
-          <label class="field" for="soc-handle">Usuario</label>
-          <input class="input" style="width:100%" id="soc-handle" maxlength="20" placeholder="ana_vela" autocapitalize="off">
-          <p class="small muted">3 a 20 letras, números o guion bajo.</p>
-          <div class="actions"><button class="btn primary" id="soc-create">Crear perfil</button><button class="btn" data-close>Cancelar</button></div>`);
+        show(`<h2>${t`Tu personaje en el Consejo`}</h2>
+          <p class="muted">${t`Tu clase, rango y Poder salen del juego. Elige cómo te verán.`}</p>
+          <label class="field" for="soc-name">${t`Nombre visible`}</label>
+          <input class="input" style="width:100%" id="soc-name" maxlength="40" placeholder="${t`Ana la Valiente`}">
+          <label class="field" for="soc-handle">${t`Usuario`}</label>
+          <input class="input" style="width:100%" id="soc-handle" maxlength="20" placeholder="${t`ana_vela`}" autocapitalize="off">
+          <p class="small muted">${t`3 a 20 letras, números o guion bajo.`}</p>
+          <div class="actions"><button class="btn primary" id="soc-create">${t`Crear perfil`}</button><button class="btn" data-close>${t`Cancelar`}</button></div>`);
         const handle = root.querySelector('#soc-handle');
         handle.addEventListener('input', () => (handle.value = R.cleanHandle(handle.value)));
         root.querySelector('#soc-create').addEventListener('click', () =>
           run(async () => {
             const h = R.cleanHandle(handle.value);
             const name = root.querySelector('#soc-name').value.trim();
-            if (!R.HANDLE_RE.test(h) || !name) throw new Error('Escribe un nombre y un usuario válidos.');
+            if (!R.HANDLE_RE.test(h) || !name) throw new Error(t('Escribe un nombre y un usuario válidos.'));
             const rows = await getApi().createProfile({
               handle: h,
               displayName: name,
@@ -341,13 +342,13 @@ export function openSocial(ctx, derived) {
 
       // ---- Main tabs ----
       async function renderMain() {
-        const tabs = { feed: 'Muro', vigils: 'Velas', friends: 'Amigos', guilds: 'Gremios', me: 'Perfil' };
-        show(`<div class="soc-head"><h2>El Gran Consejo</h2><span class="chip">${classLabel(ui.profile.hero_class, ui.profile.gender)}</span></div>
+        const tabs = { feed: t('Muro'), vigils: t('Velas'), friends: t('Amigos'), guilds: t('Gremios'), me: t('Perfil') };
+        show(`<div class="soc-head"><h2>${t`El Gran Consejo`}</h2><span class="chip">${classLabel(ui.profile.hero_class, ui.profile.gender)}</span></div>
           <div class="seg soc-tabs" role="tablist">${Object.entries(tabs)
             .map(([k, v]) => `<button role="tab" class="btn ${ui.tab === k ? 'primary' : ''}" data-tab="${k}" aria-selected="${ui.tab === k}">${v}</button>`)
             .join('')}</div>
           <div id="soc-embers"></div>
-          <div id="soc-body"><p class="muted">Cargando…</p></div>`);
+          <div id="soc-body"><p class="muted">${t`Cargando…`}</p></div>`);
         showEmbers(root.querySelector('#soc-embers'));
         root.querySelectorAll('[data-tab]').forEach((b) =>
           b.addEventListener('click', () => {
@@ -373,7 +374,7 @@ export function openSocial(ctx, derived) {
         const a = getApi();
         const rows = await a.feed();
         if (!rows.length) {
-          body.innerHTML = `<div class="empty">Aún no hay crónicas. Termina un ayuno y publícalo, o agrega amigos con tu código.</div>`;
+          body.innerHTML = `<div class="empty">${t`Aún no hay crónicas. Termina un ayuno y publícalo, o agrega amigos con tu código.`}</div>`;
           return;
         }
         body.innerHTML = rows.map((c) => chronicleCard(c, a.client.userId)).join('');
@@ -408,14 +409,14 @@ export function openSocial(ctx, derived) {
         body.querySelector('.soc-menu')?.remove();
         body.insertAdjacentHTML(
           'afterbegin',
-          `<div class="card soc-menu"><b>¿Por qué lo reportas?</b>${R.REPORT_REASONS.map((r) => `<button class="btn block" data-reason="${esc(r)}">${esc(r)}</button>`).join('')}<button class="btn block" id="r-x">Cancelar</button></div>`,
+          `<div class="card soc-menu">${t`<b>¿Por qué lo reportas?</b>`}${R.REPORT_REASONS.map((r) => `<button class="btn block" data-reason="${esc(r)}">${esc(r)}</button>`).join('')}<button class="btn block" id="r-x">${t`Cancelar`}</button></div>`,
         );
         body.querySelector('#r-x').addEventListener('click', renderMain);
         body.querySelectorAll('[data-reason]').forEach((b) =>
           b.addEventListener('click', () =>
             run(async () => {
               await getApi().report({ ...target, reason: b.dataset.reason });
-              ctx.toast('Gracias. El equipo de moderación lo revisará.');
+              ctx.toast(t('Gracias. El equipo de moderación lo revisará.'));
               await renderMain();
             }),
           ),
@@ -428,9 +429,9 @@ export function openSocial(ctx, derived) {
           'afterbegin',
           `<div class="card soc-menu">${
             own
-              ? `<button class="btn danger block" id="m-del">Borrar esta crónica</button>`
-              : `<button class="btn block" id="m-rep">Reportar</button><button class="btn danger block" id="m-block">Bloquear a esta persona</button>`
-          }<button class="btn block" id="m-x">Cancelar</button></div>`,
+              ? `<button class="btn danger block" id="m-del">${t`Borrar esta crónica`}</button>`
+              : `<button class="btn block" id="m-rep">${t`Reportar`}</button><button class="btn danger block" id="m-block">${t`Bloquear a esta persona`}</button>`
+          }<button class="btn block" id="m-x">${t`Cancelar`}</button></div>`,
         );
         body.querySelector('#m-x').addEventListener('click', renderMain);
         body.querySelector('#m-del')?.addEventListener('click', () =>
@@ -443,7 +444,7 @@ export function openSocial(ctx, derived) {
         body.querySelector('#m-block')?.addEventListener('click', () =>
           run(async () => {
             await getApi().block(author);
-            ctx.toast('Listo: ya no verán nada el uno del otro.');
+            ctx.toast(t('Listo: ya no verán nada el uno del otro.'));
             await renderMain();
           }),
         );
@@ -459,9 +460,9 @@ export function openSocial(ctx, derived) {
             .slice(0, 5)
             .map((e) => {
               const m = R.EMBERS[e.kind] ?? R.EMBERS[0];
-              return `<div class="row"><span style="font-size:22px">${m.icon}</span><div style="flex:1"><b>${esc(e.display_name)}</b> te manda una brasa<div class="small">${esc(R.gendered(m.text, ui.profile?.gender))}</div></div></div>`;
+              return `<div class="row"><span style="font-size:22px">${m.icon}</span><div style="flex:1">${t`<b>${esc(e.display_name)}</b> te manda una brasa`}<div class="small">${esc(R.gendered(m.text, ui.profile?.gender))}</div></div></div>`;
             })
-            .join('')}${rows.length > 5 ? `<div class="small muted">y ${rows.length - 5} más</div>` : ''}</div>`;
+            .join('')}${rows.length > 5 ? `<div class="small muted">${t`y ${rows.length - 5} más`}</div>` : ''}</div>`;
           await getApi().markEmbersSeen();
         } catch {
           /* not critical */
@@ -475,10 +476,10 @@ export function openSocial(ctx, derived) {
         if (!p.share_vigil || p.visibility !== 'friends') {
           body.innerHTML = `
             <div class="card">
-              <b>🕯️ Velas encendidas</b>
-              <p class="small" style="margin:6px 0">Tus amigos y tu gremio verán cuándo tienes la vela encendida y qué tan cerca vas de tu propia meta, para mandarte brasas de ánimo. Nunca ven tu hora de inicio ni tus horas.</p>
-              <p class="small muted" style="margin:6px 0">Si rompes el ayuno antes, tu vela solo se apaga: nadie ve que no llegaste. Las guardias de 48 h o más nunca se muestran.</p>
-              ${p.visibility !== 'friends' ? '<p class="small">Tu perfil está en «Solo yo». Cámbialo en Perfil para compartir tu vela.</p>' : '<button class="btn primary block" id="v-on">Compartir mi vela</button>'}
+              ${t`<b>🕯️ Velas encendidas</b>`}
+              <p class="small" style="margin:6px 0">${t`Tus amigos y tu gremio verán cuándo tienes la vela encendida y qué tan cerca vas de tu propia meta, para mandarte brasas de ánimo. Nunca ven tu hora de inicio ni tus horas.`}</p>
+              <p class="small muted" style="margin:6px 0">${t`Si rompes el ayuno antes, tu vela solo se apaga: nadie ve que no llegaste. Las guardias de 48 h o más nunca se muestran.`}</p>
+              ${p.visibility !== 'friends' ? `<p class="small">${t`Tu perfil está en «Solo yo». Cámbialo en Perfil para compartir tu vela.`}</p>` : `<button class="btn primary block" id="v-on">${t`Compartir mi vela`}</button>`}
             </div>
             <div id="v-list"></div>`;
           body.querySelector('#v-on')?.addEventListener('click', () =>
@@ -487,12 +488,12 @@ export function openSocial(ctx, derived) {
               if (rows?.[0]) ui.profile = rows[0];
               resetVigilSync();
               await syncVigil(ctx.state?.active);
-              ctx.toast('Tu vela ya se ve en tu Consejo.');
+              ctx.toast(t('Tu vela ya se ve en tu Consejo.'));
               await renderMain();
             }),
           );
         } else {
-          body.innerHTML = `<div class="card small">${mine ? '🕯️ Tu vela está encendida: tu Consejo la ve.' : 'Tu vela está apagada. Cuando empieces un ayuno, tu Consejo lo verá.'}</div><div id="v-list"></div>`;
+          body.innerHTML = `<div class="card small">${mine ? t('🕯️ Tu vela está encendida: tu Consejo la ve.') : t('Tu vela está apagada. Cuando empieces un ayuno, tu Consejo lo verá.')}</div><div id="v-list"></div>`;
         }
         const rows = await a.vigils();
         const list = body.querySelector('#v-list');
@@ -503,29 +504,29 @@ export function openSocial(ctx, derived) {
           const opts = R.embersFor(r.state);
           return `<div class="card vigil ${r.state}">
             <div class="row"><span class="vigil-flame">${r.state === 'cumplida' ? '🍲' : '🕯️'}</span>
-              <div style="flex:1"><b>${esc(r.display_name)}</b> <span class="small muted">${classLabel(r.hero_class, genderOf(r))}${r.in_guild ? ' · gremio' : ''}</span>
+              <div style="flex:1"><b>${esc(r.display_name)}</b> <span class="small muted">${classLabel(r.hero_class, genderOf(r))}${r.in_guild ? t(' · gremio') : ''}</span>
                 <div class="small">${esc(R.vigilLabel(r))}</div>
                 ${r.state === 'cumplida' ? '' : `<div class="vigil-bar" aria-hidden="true">${seg}</div>`}
               </div></div>
             ${
               r.ember_sent
-                ? '<div class="small muted" style="margin-top:6px">Brasa enviada 🔥</div>'
+                ? `<div class="small muted" style="margin-top:6px">${t`Brasa enviada 🔥`}</div>`
                 : `<div class="vigil-embers">${opts.map((k) => `<button class="ember-chip" data-ember="${k}" data-to="${esc(r.user_id)}" title="${esc(R.gendered(R.EMBERS[k].text, r.gender))}">${R.EMBERS[k].icon} ${esc(R.gendered(R.EMBERS[k].text, r.gender))}</button>`).join('')}</div>`
             }
           </div>`;
         };
         list.innerHTML = `
-          <div class="section-title">En vela ahora (${lit.length})</div>
-          ${lit.length ? lit.map(row).join('') : '<div class="empty">Nadie de tu Consejo tiene la vela encendida.</div>'}
-          ${done.length ? `<div class="section-title">Guardias cumplidas hoy</div>${done.map(row).join('')}` : ''}
-          <button class="btn block" id="v-refresh">Actualizar</button>
-          <p class="small muted">Solo amigos y gremio que comparten su vela. Se ve qué tan cerca va cada quien de su propia meta, nunca sus horas: en la Orden no hay comparación.</p>`;
+          <div class="section-title">${t`En vela ahora (${lit.length})`}</div>
+          ${lit.length ? lit.map(row).join('') : `<div class="empty">${t`Nadie de tu Consejo tiene la vela encendida.`}</div>`}
+          ${done.length ? `<div class="section-title">${t`Guardias cumplidas hoy`}</div>${done.map(row).join('')}` : ''}
+          <button class="btn block" id="v-refresh">${t`Actualizar`}</button>
+          <p class="small muted">${t`Solo amigos y gremio que comparten su vela. Se ve qué tan cerca va cada quien de su propia meta, nunca sus horas: en la Orden no hay comparación.`}</p>`;
         list.querySelector('#v-refresh').addEventListener('click', () => run(renderMain));
         list.querySelectorAll('[data-ember]').forEach((b) =>
           b.addEventListener('click', () =>
             run(async () => {
               await a.sendEmber(b.dataset.to, Number(b.dataset.ember));
-              ctx.toast('Brasa enviada.');
+              ctx.toast(t('Brasa enviada.'));
               await renderMain();
             }),
           ),
@@ -536,32 +537,32 @@ export function openSocial(ctx, derived) {
       async function renderMod(body) {
         const a = getApi();
         const rows = await a.modQueue();
-        const until = (t) => (t && new Date(t) > new Date() ? new Date(t).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : null);
+        const until = (t) => (t && new Date(t) > new Date() ? new Date(t).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : null);
         body.innerHTML = `
-          <div class="section-title">Moderación · ${rows.length} pendiente${rows.length === 1 ? '' : 's'}</div>
+          <div class="section-title">${rows.length === 1 ? t`Moderación · ${rows.length} pendiente` : t`Moderación · ${rows.length} pendientes`}</div>
           ${
             rows.length
               ? rows
                   .map((r) => {
                     const sus = until(r.author_suspended_until);
                     return `<div class="card mod-item">
-                <div class="small muted">${r.item_type === 'comentario' ? 'Comentario' : 'Crónica'} de <b>${esc(r.author_name)}</b> @${esc(r.author_handle)} · ${r.reports} reporte${r.reports === 1 ? '' : 's'}${r.hidden ? ' · oculto' : ''}${sus ? ` · suspendido hasta ${esc(sus)}` : ''}</div>
+                <div class="small muted">${t`${r.item_type === 'comentario' ? t('Comentario') : t('Crónica')} de <b>${esc(r.author_name)}</b> @${esc(r.author_handle)} · ${r.reports === 1 ? t`${r.reports} reporte` : t`${r.reports} reportes`}${r.hidden ? t(' · oculto') : ''}${sus ? t` · suspendido hasta ${esc(sus)}` : ''}`}</div>
                 <p style="margin:6px 0">${esc(r.body)}</p>
-                <div class="small muted">Motivos: ${esc((r.reasons ?? []).join(', '))}</div>
+                <div class="small muted">${t`Motivos:`} ${esc((r.reasons ?? []).join(', '))}</div>
                 <div class="vigil-embers">
-                  <button class="ember-chip" data-mod="hide" data-item="${esc(r.item_id)}">Ocultar</button>
-                  <button class="ember-chip" data-mod="restore" data-item="${esc(r.item_id)}">Mostrar de nuevo</button>
+                  <button class="ember-chip" data-mod="hide" data-item="${esc(r.item_id)}">${t`Ocultar`}</button>
+                  <button class="ember-chip" data-mod="restore" data-item="${esc(r.item_id)}">${t`Mostrar de nuevo`}</button>
                   ${
                     sus
-                      ? `<button class="ember-chip" data-sus="0" data-user="${esc(r.author_id)}">Quitar suspensión</button>`
-                      : `<button class="ember-chip" data-sus="7" data-user="${esc(r.author_id)}">Suspender 7 días</button><button class="ember-chip" data-sus="3650" data-user="${esc(r.author_id)}">Suspender para siempre</button>`
+                      ? `<button class="ember-chip" data-sus="0" data-user="${esc(r.author_id)}">${t`Quitar suspensión`}</button>`
+                      : `<button class="ember-chip" data-sus="7" data-user="${esc(r.author_id)}">${t`Suspender 7 días`}</button><button class="ember-chip" data-sus="3650" data-user="${esc(r.author_id)}">${t`Suspender para siempre`}</button>`
                   }
                 </div></div>`;
                   })
                   .join('')
-              : '<div class="empty">No hay reportes pendientes.</div>'
+              : `<div class="empty">${t`No hay reportes pendientes.`}</div>`
           }
-          <button class="btn block" id="mod-back">Volver a Perfil</button>`;
+          <button class="btn block" id="mod-back">${t`Volver a Perfil`}</button>`;
         body.querySelector('#mod-back').addEventListener('click', () => {
           ui.tab = 'me';
           renderMain();
@@ -570,7 +571,7 @@ export function openSocial(ctx, derived) {
           b.addEventListener('click', () =>
             run(async () => {
               await a.modResolve(b.dataset.item, b.dataset.mod);
-              ctx.toast(b.dataset.mod === 'hide' ? 'Oculto.' : 'Visible de nuevo.');
+              ctx.toast(b.dataset.mod === 'hide' ? t('Oculto.') : t('Visible de nuevo.'));
               await renderMain();
             }),
           ),
@@ -579,12 +580,12 @@ export function openSocial(ctx, derived) {
           b.addEventListener('click', () => {
             if (b.dataset.confirm !== '1') {
               b.dataset.confirm = '1';
-              b.textContent = '¿Confirmas?';
+              b.textContent = t('¿Confirmas?');
               return;
             }
             run(async () => {
               await a.modSuspend(b.dataset.user, Number(b.dataset.sus));
-              ctx.toast(b.dataset.sus === '0' ? 'Suspensión quitada.' : 'Cuenta suspendida.');
+              ctx.toast(b.dataset.sus === '0' ? t('Suspensión quitada.') : t('Cuenta suspendida.'));
               await renderMain();
             });
           }),
@@ -599,25 +600,25 @@ export function openSocial(ctx, derived) {
         const friends = list.filter((f) => f.status === 'accepted');
         body.innerHTML = `
           <div class="card">
-            <div class="small muted">Tu código de amistad</div>
+            <div class="small muted">${t`Tu código de amistad`}</div>
             <div class="soc-code">${esc(ui.profile.friend_code)}</div>
-            <button class="btn block" id="f-share">Compartir mi código</button>
+            <button class="btn block" id="f-share">${t`Compartir mi código`}</button>
           </div>
-          <div class="row"><input class="input" style="flex:1" id="f-code" placeholder="Código de un amigo" autocapitalize="characters" maxlength="12"><button class="btn primary" id="f-add">Agregar</button></div>
-          ${incoming.length ? `<div class="section-title">Solicitudes</div>${incoming.map((f) => `<div class="card row"><div style="flex:1"><b>${esc(f.display_name)}</b><div class="small muted">@${esc(f.handle)}</div></div><button class="btn primary" data-accept="${esc(f.user_id)}">Aceptar</button><button class="btn" data-reject="${esc(f.user_id)}">No</button></div>`).join('')}` : ''}
-          <div class="section-title">Leyenda de la Vela</div>
-          <p class="small muted">Días con tu meta cumplida en las últimas 4 semanas. La única tabla del Consejo: cuenta días, nunca horas.</p>
+          <div class="row"><input class="input" style="flex:1" id="f-code" placeholder="${t`Código de un amigo`}" autocapitalize="characters" maxlength="12"><button class="btn primary" id="f-add">${t`Agregar`}</button></div>
+          ${incoming.length ? `<div class="section-title">${t`Solicitudes`}</div>${incoming.map((f) => `<div class="card row"><div style="flex:1"><b>${esc(f.display_name)}</b><div class="small muted">@${esc(f.handle)}</div></div><button class="btn primary" data-accept="${esc(f.user_id)}">${t`Aceptar`}</button><button class="btn" data-reject="${esc(f.user_id)}">${t`No`}</button></div>`).join('')}` : ''}
+          <div class="section-title">${t`Leyenda de la Vela`}</div>
+          <p class="small muted">${t`Días con tu meta cumplida en las últimas 4 semanas. La única tabla del Consejo: cuenta días, nunca horas.`}</p>
           ${legendList(legend)}
-          <div class="section-title">Amigos (${friends.length})</div>
-          ${friends.length ? friends.map(friendRow).join('') : '<div class="empty">Comparte tu código para sumar amigos.</div>'}
-          ${outgoing.length ? `<div class="section-title">Enviadas</div>${outgoing.map((f) => `<div class="card small">@${esc(f.handle)} · pendiente</div>`).join('')}` : ''}`;
+          <div class="section-title">${t`Amigos (${friends.length})`}</div>
+          ${friends.length ? friends.map(friendRow).join('') : `<div class="empty">${t`Comparte tu código para sumar amigos.`}</div>`}
+          ${outgoing.length ? `<div class="section-title">${t`Enviadas`}</div>${outgoing.map((f) => `<div class="card small">${t`@${esc(f.handle)} · pendiente`}</div>`).join('')}` : ''}`;
         body.querySelector('#f-share').addEventListener('click', () =>
-          shareText(`Únete al Gran Consejo de Fastheim. Mi código de amistad: ${ui.profile.friend_code}`),
+          shareText(t`Únete al Gran Consejo de Fastheim. Mi código de amistad: ${ui.profile.friend_code}`),
         );
         body.querySelector('#f-add').addEventListener('click', () =>
           run(async () => {
             const st = await a.requestFriend(body.querySelector('#f-code').value.trim());
-            ctx.toast(st === 'accepted' ? '¡Ahora son amigos!' : 'Solicitud enviada.');
+            ctx.toast(st === 'accepted' ? t('¡Ahora son amigos!') : t('Solicitud enviada.'));
             await renderMain();
           }),
         );
@@ -644,30 +645,30 @@ export function openSocial(ctx, derived) {
               const me = g.guild_members?.find((m) => m.user_id === a.client.userId);
               const tree = G.treeStage(g.tree_points);
               return `<div class="card guild">
-                <div class="row"><div style="flex:1"><b class="epic">${esc(g.name)}</b><div class="small muted">${g.guild_members?.length ?? 1}/12 · Árbol del gremio: <img class="tree-mini" src="${G.treeImage(tree, 256)}" alt=""> ${esc(tree.name)}</div></div></div>
-                <div class="section-title">Jefe de la semana</div>
+                <div class="row"><div style="flex:1"><b class="epic">${esc(g.name)}</b><div class="small muted">${t`${g.guild_members?.length ?? 1}/12 · Árbol del gremio:`} <img class="tree-mini" src="${G.treeImage(tree, 256)}" alt=""> ${esc(tree.name)}</div></div></div>
+                <div class="section-title">${t`Jefe de la semana`}</div>
                 ${p.maxHp
-                  ? `<div class="row"><span style="font-size:28px">${boss.icon}</span><div style="flex:1"><b>${esc(boss.name)}</b>${p.defeated ? '<div class="small" style="color:var(--mint)">¡Vencido! Sus restos alimentan el Árbol del gremio.</div>' : ''}</div></div>${hpBar(p.left, p.maxHp)}`
-                  : '<p class="small muted">El jefe aparece con el primer ayuno de la semana.</p>'}
-                <p class="small muted">Cada miembro golpea una vez al día. Un ayuno más largo no pega más fuerte.</p>
-                ${(weeks[i] ?? []).map((m) => `<div class="row small"><span style="flex:1"><b>${esc(m.display_name)}</b> <span class="muted">${G.classInfo(m.hero_class || 'brasas').icon}</span></span><span>${m.days} ${m.days === 1 ? 'día' : 'días'} · ${fmt(m.damage)} de daño</span></div>`).join('')}
-                <div class="section-title">Leyenda del gremio</div>
+                  ? `<div class="row"><span style="font-size:28px">${boss.icon}</span><div style="flex:1"><b>${esc(boss.name)}</b>${p.defeated ? `<div class="small" style="color:var(--mint)">${t`¡Vencido! Sus restos alimentan el Árbol del gremio.`}</div>` : ''}</div></div>${hpBar(p.left, p.maxHp)}`
+                  : `<p class="small muted">${t`El jefe aparece con el primer ayuno de la semana.`}</p>`}
+                <p class="small muted">${t`Cada miembro golpea una vez al día. Un ayuno más largo no pega más fuerte.`}</p>
+                ${(weeks[i] ?? []).map((m) => `<div class="row small"><span style="flex:1"><b>${esc(m.display_name)}</b> <span class="muted">${G.classInfo(m.hero_class || 'brasas').icon}</span></span><span>${t`${m.days} ${m.days === 1 ? t('día') : t('días')} · ${fmt(m.damage)} de daño`}</span></div>`).join('')}
+                <div class="section-title">${t`Leyenda del gremio`}</div>
                 ${legendList(legends[i])}
                 <div class="row" style="margin-top:10px">
-                  <button class="btn" style="flex:1" data-invite="${esc(g.invite_code)}" data-name="${esc(g.name)}">Invitar (${esc(g.invite_code)})</button>
-                  ${me?.role === 'owner' ? `<button class="btn" data-rotate="${esc(g.id)}">Nuevo código</button>` : ''}
-                  <button class="btn danger" data-leave="${esc(g.id)}">Salir</button>
+                  <button class="btn" style="flex:1" data-invite="${esc(g.invite_code)}" data-name="${esc(g.name)}">${t`Invitar (${esc(g.invite_code)})`}</button>
+                  ${me?.role === 'owner' ? `<button class="btn" data-rotate="${esc(g.id)}">${t`Nuevo código`}</button>` : ''}
+                  <button class="btn danger" data-leave="${esc(g.id)}">${t`Salir`}</button>
                 </div>
               </div>`;
             })
             .join('')}
-          ${guilds.length ? '' : '<div class="empty">Aún no estás en un gremio. Crea uno o únete con un código.</div>'}
+          ${guilds.length ? '' : `<div class="empty">${t`Aún no estás en un gremio. Crea uno o únete con un código.`}</div>`}
           <div class="card">
-            <b>Crear gremio</b>
-            <div class="row" style="margin-top:8px"><input class="input" style="flex:1" id="g-name" maxlength="30" placeholder="Guardia del Alba"><button class="btn primary" id="g-create">Crear</button></div>
-            <b style="display:block;margin-top:14px">Unirme con código</b>
-            <div class="row" style="margin-top:8px"><input class="input" style="flex:1" id="g-code" maxlength="12" autocapitalize="characters" placeholder="Código del gremio"><button class="btn" id="g-join">Unirme</button></div>
-            <p class="small muted">3 a 12 personas. Tus ayunos golpean al jefe del gremio: el gremio ve el día y el daño, nunca tus horas ni tu peso.</p>
+            ${t`<b>Crear gremio</b>`}
+            <div class="row" style="margin-top:8px"><input class="input" style="flex:1" id="g-name" maxlength="30" placeholder="${t`Guardia del Alba`}"><button class="btn primary" id="g-create">${t`Crear`}</button></div>
+            <b style="display:block;margin-top:14px">${t`Unirme con código`}</b>
+            <div class="row" style="margin-top:8px"><input class="input" style="flex:1" id="g-code" maxlength="12" autocapitalize="characters" placeholder="${t`Código del gremio`}"><button class="btn" id="g-join">${t`Unirme`}</button></div>
+            <p class="small muted">${t`3 a 12 personas. Tus ayunos golpean al jefe del gremio: el gremio ve el día y el daño, nunca tus horas ni tu peso.`}</p>
           </div>`;
         body.querySelector('#g-create').addEventListener('click', () =>
           run(async () => {
@@ -678,12 +679,12 @@ export function openSocial(ctx, derived) {
         body.querySelector('#g-join').addEventListener('click', () =>
           run(async () => {
             await a.joinGuild(body.querySelector('#g-code').value.trim());
-            ctx.toast(R.gendered('¡Bienvenido/a al gremio!', ui.profile?.gender));
+            ctx.toast(R.gendered(t('¡Bienvenido/a al gremio!'), ui.profile?.gender));
             await renderMain();
           }),
         );
         body.querySelectorAll('[data-invite]').forEach((b) =>
-          b.addEventListener('click', () => shareText(`Únete a mi gremio «${b.dataset.name}» en Fastheim. Código: ${b.dataset.invite}`)),
+          b.addEventListener('click', () => shareText(t`Únete a mi gremio «${b.dataset.name}» en Fastheim. Código: ${b.dataset.invite}`)),
         );
         body.querySelectorAll('[data-rotate]').forEach((b) =>
           b.addEventListener('click', () =>
@@ -697,7 +698,7 @@ export function openSocial(ctx, derived) {
           b.addEventListener('click', () => {
             if (b.dataset.confirm !== '1') {
               b.dataset.confirm = '1';
-              b.textContent = '¿Confirmas?';
+              b.textContent = t('¿Confirmas?');
               return;
             }
             run(async () => {
@@ -714,30 +715,30 @@ export function openSocial(ctx, derived) {
         body.innerHTML = `
           <div class="card">
             <b>${esc(p.display_name)}</b> <span class="muted">@${esc(p.handle)}</span>
-            <div class="small" style="margin-top:6px">${classLabel(p.hero_class)} · ${esc(rankLabel(p.rank, genderOf(p, true)) || p.rank)} · Poder ${Number(p.power).toLocaleString('es-MX')} · ${p.bosses_defeated} jefes</div>
+            <div class="small" style="margin-top:6px">${t`${classLabel(p.hero_class)} · ${esc(rankLabel(p.rank, genderOf(p, true)) || p.rank)} · Poder ${Number(p.power).toLocaleString(locale())} · ${p.bosses_defeated} jefes`}</div>
           </div>
-          <label class="field" for="me-vis">Quién ve mi perfil</label>
+          <label class="field" for="me-vis">${t`Quién ve mi perfil`}</label>
           <select class="input" style="width:100%" id="me-vis">
-            <option value="friends" ${p.visibility === 'friends' ? 'selected' : ''}>Amigos y gremio</option>
-            <option value="private" ${p.visibility === 'private' ? 'selected' : ''}>Solo yo</option>
+            <option value="friends" ${p.visibility === 'friends' ? 'selected' : ''}>${t`Amigos y gremio`}</option>
+            <option value="private" ${p.visibility === 'private' ? 'selected' : ''}>${t`Solo yo`}</option>
           </select>
-          <label class="opt"><input type="checkbox" id="me-vigil" ${p.share_vigil ? 'checked' : ''}><span class="opt-body"><b>Compartir mi vela</b><span class="small muted">Tu Consejo ve cuándo ayunas y qué tan cerca vas de tu meta. Nunca tus horas.</span></span><span class="opt-mark"></span></label>
-          <label class="field" for="me-post">Mis crónicas, por defecto</label>
+          <label class="opt"><input type="checkbox" id="me-vigil" ${p.share_vigil ? 'checked' : ''}><span class="opt-body">${t`<b>Compartir mi vela</b>`}<span class="small muted">${t`Tu Consejo ve cuándo ayunas y qué tan cerca vas de tu meta. Nunca tus horas.`}</span></span><span class="opt-mark"></span></label>
+          <label class="field" for="me-post">${t`Mis crónicas, por defecto`}</label>
           <select class="input" style="width:100%" id="me-post">${visibilityOptions(pr.visibility)}</select>
           <div class="card small" style="margin-top:14px">
-            Nunca se comparten: peso, medidas, respuestas de salud ni horas exactas. Los ayunos de 48 h o más no se publican.
+            ${t`Nunca se comparten: peso, medidas, respuestas de salud ni horas exactas. Los ayunos de 48 h o más no se publican.`}
           </div>
           ${rulesBlock()}
           <div id="me-mod"></div>
           <div class="actions">
-            <button class="btn" id="me-out">Cerrar sesión</button>
-            <button class="btn danger" id="me-del">Borrar mi cuenta social</button>
+            <button class="btn" id="me-out">${t`Cerrar sesión`}</button>
+            <button class="btn danger" id="me-del">${t`Borrar mi cuenta social`}</button>
           </div>`;
         body.querySelector('#me-vis').addEventListener('change', (e) =>
           run(async () => {
             const rows = await getApi().updateProfile({ visibility: e.target.value });
             if (rows?.[0]) ui.profile = rows[0];
-            ctx.toast('Guardado.');
+            ctx.toast(t('Guardado.'));
           }),
         );
         body.querySelector('#me-vigil').addEventListener('change', (e) =>
@@ -747,19 +748,19 @@ export function openSocial(ctx, derived) {
             if (!e.target.checked) await getApi().endVigil(false);
             resetVigilSync();
             if (e.target.checked) await syncVigil(ctx.state?.active);
-            ctx.toast('Guardado.');
+            ctx.toast(t('Guardado.'));
           }),
         );
         body.querySelector('#me-post').addEventListener('change', (e) => {
           savePrefs({ visibility: e.target.value });
-          ctx.toast('Guardado.');
+          ctx.toast(t('Guardado.'));
         });
         getApi()
           .amModerator()
           .then((isMod) => {
             const box = body.querySelector('#me-mod');
             if (!isMod || !box) return;
-            box.innerHTML = '<button class="btn block" id="me-modbtn">🛡️ Moderación</button>';
+            box.innerHTML = `<button class="btn block" id="me-modbtn">${t`🛡️ Moderación`}</button>`;
             box.querySelector('#me-modbtn').addEventListener('click', () => {
               ui.tab = 'mod';
               renderMain();
@@ -778,14 +779,14 @@ export function openSocial(ctx, derived) {
         del.addEventListener('click', () => {
           if (del.dataset.confirm !== '1') {
             del.dataset.confirm = '1';
-            del.textContent = 'Sí, borrar todo lo publicado';
+            del.textContent = t('Sí, borrar todo lo publicado');
             return;
           }
           run(async () => {
             await getApi().deleteAccount();
             resetVigilSync();
             ui.profile = null;
-            ctx.toast('Cuenta social borrada. Tus datos del teléfono siguen aquí.');
+            ctx.toast(t('Cuenta social borrada. Tus datos del teléfono siguen aquí.'));
             await close();
           });
         });
@@ -797,9 +798,9 @@ export function openSocial(ctx, derived) {
 }
 
 function notConfigured() {
-  return `<h2>El Gran Consejo</h2>
-    <p class="muted">La red social todavía no está conectada. Pronto podrás sumar amigos y gremios.</p>
-    <div class="actions"><button class="btn" data-close>Cerrar</button></div>`;
+  return `<h2>${t`El Gran Consejo`}</h2>
+    <p class="muted">${t`La red social todavía no está conectada. Pronto podrás sumar amigos y gremios.`}</p>
+    <div class="actions"><button class="btn" data-close>${t`Cerrar`}</button></div>`;
 }
 
 function visibilityOptions(selected) {
@@ -809,7 +810,7 @@ function visibilityOptions(selected) {
 }
 
 function rulesBlock(open = false) {
-  return `<details class="card small soc-rules" ${open ? 'open' : ''}><summary><b>Reglas del Gran Consejo</b></summary>
+  return `<details class="card small soc-rules" ${open ? 'open' : ''}><summary>${t`<b>Reglas del Gran Consejo</b>`}</summary>
     <ol>${R.COMMUNITY_RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ol>
     <p class="muted" style="margin:6px 0 0">${esc(R.RULES_CONSEQUENCES)}</p></details>`;
 }
@@ -820,25 +821,25 @@ function chronicleCard(c, me) {
   const comments = c.comments ?? [];
   return `<div class="card chronicle">
     <div class="row"><div style="flex:1"><b>${esc(c.profiles?.display_name ?? G.heroWord(genderOf(c.profiles)))}</b> <span class="small muted">${classLabel(c.hero_class, genderOf(c.profiles))}</span>
-      <div class="small muted">${esc(new Date(`${c.fast_day}T12:00:00`).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }))}</div></div>
-      <button class="btn" aria-label="Más opciones" data-more="${esc(c.id)}" data-author="${esc(c.author)}" data-own="${own ? 1 : 0}">⋯</button></div>
+      <div class="small muted">${esc(new Date(`${c.fast_day}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' }))}</div></div>
+      <button class="btn" aria-label="${t`Más opciones`}" data-more="${esc(c.id)}" data-author="${esc(c.author)}" data-own="${own ? 1 : 0}">⋯</button></div>
     ${c.title ? `<div class="epic" style="margin-top:8px;font-size:18px">${esc(c.title)}</div>` : ''}
     ${c.note ? `<p style="margin:6px 0">${esc(c.note)}</p>` : ''}
     <div class="row small" style="margin-top:8px">
-      ${c.goal_met ? '<span class="chip">✅ Meta cumplida</span>' : '<span class="chip">🌙 Cada hora cuenta</span>'}
-      <span class="chip">⚔️ ${fmt(c.damage)} de daño</span>
+      ${c.goal_met ? `<span class="chip">${t`✅ Meta cumplida`}</span>` : `<span class="chip">${t`🌙 Cada hora cuenta`}</span>`}
+      <span class="chip">${t`⚔️ ${fmt(c.damage)} de daño`}</span>
     </div>
-    ${own && c.hidden_at ? '<div class="small soc-hidden" style="margin-top:8px">🕯️ En revisión: varias personas la reportaron. Por ahora solo tú la ves.</div>' : ''}
+    ${own && c.hidden_at ? `<div class="small soc-hidden" style="margin-top:8px">${t`🕯️ En revisión: varias personas la reportaron. Por ahora solo tú la ves.`}</div>` : ''}
     ${comments
       .map(
-        (m) => `<div class="small row" style="margin-top:6px;gap:6px"><span class="muted">💬</span><span style="flex:1">${esc(m.body)}${m.hidden_at ? ' <span class="muted">(en revisión)</span>' : ''}</span>${
-          m.author !== me ? `<button class="soc-flag" aria-label="Reportar comentario" data-repc="${esc(m.id)}" data-author="${esc(m.author)}">⚑</button>` : ''
+        (m) => `<div class="small row" style="margin-top:6px;gap:6px"><span class="muted">💬</span><span style="flex:1">${esc(m.body)}${m.hidden_at ? ` <span class="muted">${t`(en revisión)`}</span>` : ''}</span>${
+          m.author !== me ? `<button class="soc-flag" aria-label="${t`Reportar comentario`}" data-repc="${esc(m.id)}" data-author="${esc(m.author)}">⚑</button>` : ''
         }</div>`,
       )
       .join('')}
     <div class="row" style="margin-top:10px">
-      <button class="btn ${cheered ? 'primary' : ''}" data-cheer="${esc(c.id)}" data-on="${cheered ? 1 : 0}" ${own ? 'disabled' : ''}>🔥 ${(c.cheers ?? []).length || 'Ánimo'}</button>
-      <form data-comment="${esc(c.id)}" class="row" style="flex:1"><input class="input" style="flex:1" maxlength="${R.MAX_COMMENT}" placeholder="Comentar"></form>
+      <button class="btn ${cheered ? 'primary' : ''}" data-cheer="${esc(c.id)}" data-on="${cheered ? 1 : 0}" ${own ? 'disabled' : ''}>🔥 ${(c.cheers ?? []).length || t('Ánimo')}</button>
+      <form data-comment="${esc(c.id)}" class="row" style="flex:1"><input class="input" style="flex:1" maxlength="${R.MAX_COMMENT}" placeholder="${t`Comentar`}"></form>
     </div>
   </div>`;
 }
@@ -847,11 +848,11 @@ function friendRow(f) {
   const tree = G.TREE_STAGES[f.tree_stage ?? 0] ?? G.TREE_STAGES[0];
   return `<div class="card row"><div style="flex:1"><b>${esc(f.display_name)}</b> <span class="small muted">@${esc(f.handle)}</span>
     <div class="small">${classLabel(f.hero_class, genderOf(f))} · ${esc(rankLabel(f.rank, genderOf(f)))}</div></div>
-    <div class="small" style="text-align:right">Poder ${Number(f.power ?? 0).toLocaleString('es-MX')}<br><img class="tree-mini" src="${G.treeImage(tree, 256)}" alt="${esc(tree.name)}"> ${f.bosses_defeated ?? 0} jefes</div></div>`;
+    <div class="small" style="text-align:right">${t`Poder ${Number(f.power ?? 0).toLocaleString(locale())}<br>`}<img class="tree-mini" src="${G.treeImage(tree, 256)}" alt="${esc(tree.name)}"> ${t`${f.bosses_defeated ?? 0} jefes`}</div></div>`;
 }
 
 function legendList(rows) {
-  if (!rows?.length) return '<div class="empty small">Sin datos aún.</div>';
+  if (!rows?.length) return `<div class="empty small">${t`Sin datos aún.`}</div>`;
   return rows
     .map(
       (r) => `<div class="row small legend ${r.is_legend ? 'is-legend' : ''}"><span style="flex:1">${r.is_legend ? '👑 ' : ''}<b>${esc(r.display_name)}</b> <span class="muted">${G.classInfo(r.hero_class || 'brasas').icon}</span></span><span>${esc(R.legendLabel(r))}</span></div>`,
@@ -866,7 +867,7 @@ async function shareText(text) {
       await navigator.clipboard.writeText(text);
       const el = document.createElement('div');
       el.className = 'toast glass';
-      el.textContent = 'Copiado.';
+      el.textContent = t('Copiado.');
       document.body.appendChild(el);
       setTimeout(() => el.remove(), 2000);
     }
@@ -881,12 +882,12 @@ async function shareText(text) {
 export function publishBlock(fast, damage) {
   if (!isReady() || !R.shareCheck(fast).ok) return '';
   return `<div class="card soc-publish" style="text-align:left;margin-top:16px" data-fast="${esc(fast.id)}" data-damage="${esc(damage ?? 0)}">
-    <h2>Crónica para el Consejo</h2>
-    <p class="small muted">Se comparte tu personaje, el daño y si cumpliste tu meta. Nunca tus horas ni tu peso.</p>
-    <input class="input" style="width:100%" id="pub-title" maxlength="${R.MAX_TITLE}" placeholder="Título (ej. Primer jefe sin ayuda)">
-    <input class="input" style="width:100%;margin-top:8px" id="pub-note" maxlength="${R.MAX_NOTE}" placeholder="Nota (opcional)">
+    <h2>${t`Crónica para el Consejo`}</h2>
+    <p class="small muted">${t`Se comparte tu personaje, el daño y si cumpliste tu meta. Nunca tus horas ni tu peso.`}</p>
+    <input class="input" style="width:100%" id="pub-title" maxlength="${R.MAX_TITLE}" placeholder="${t`Título (ej. Primer jefe sin ayuda)`}">
+    <input class="input" style="width:100%;margin-top:8px" id="pub-note" maxlength="${R.MAX_NOTE}" placeholder="${t`Nota (opcional)`}">
     <select class="input" style="width:100%;margin-top:8px" id="pub-vis">${visibilityOptions(prefs().visibility === 'private' ? 'friends' : prefs().visibility)}</select>
-    <button class="btn primary block" id="pub-go">Publicar crónica</button>
+    <button class="btn primary block" id="pub-go">${t`Publicar crónica`}</button>
   </div>`;
 }
 
@@ -909,7 +910,7 @@ export function bindPublish(sheet, fast, damage, toast) {
       const note = box.querySelector('#pub-note').value.trim().slice(0, R.MAX_NOTE);
       const visibility = box.querySelector('#pub-vis').value;
       await a.client.update('chronicles', `id=eq.${encodeURIComponent(id)}`, { title, note, visibility });
-      box.innerHTML = '<p style="margin:0">📜 Crónica publicada en el Consejo.</p>';
+      box.innerHTML = `<p style="margin:0">${t`📜 Crónica publicada en el Consejo.`}</p>`;
     } catch (err) {
       toast(err.message);
       e.target.disabled = false;

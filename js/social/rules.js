@@ -1,6 +1,8 @@
 // Pure rules for the social layer. Safety rules mirror the database (supabase/migrations).
 // Design: Fasting/red-social-ayuno.md, Fasting/backend-social.md.
 
+import { t } from '../i18n/index.js';
+
 const HOUR = 3600000;
 
 export const CAP_HOURS = 16; // the game never counts more than 16 h
@@ -12,10 +14,10 @@ export const MAX_COMMENT = 280;
 export const DAYS_EDITABLE = 2; // server refuses fasts older than 2 days
 
 export const VISIBILITY = {
-  friends: 'Amigos',
-  guild: 'Gremio',
-  circles: 'Amigos y gremio',
-  private: 'Solo yo',
+  friends: t('Amigos'),
+  guild: t('Gremio'),
+  circles: t('Amigos y gremio'),
+  private: t('Solo yo'),
 };
 
 // Local calendar day (YYYY-MM-DD) of a timestamp, in the device time zone.
@@ -66,42 +68,42 @@ export function cleanHandle(s) {
 
 // Error codes raised by the database → messages for people.
 export const MESSAGES = {
-  ayuno_48h: 'Los ayunos de 48 h o más no se publican ni cuentan para el juego. Hazlos solo con supervisión médica.',
-  texto_bloqueado: 'Este texto no se puede publicar. Si el ayuno o la comida te están haciendo daño, busca apoyo.',
-  dano_invalido: 'No se pudo registrar este ayuno.',
-  fecha_invalida: 'Solo se pueden publicar ayunos de los últimos 2 días.',
-  horas_invalidas: 'No se pudo registrar este ayuno.',
-  limite_dia: 'Ya publicaste 3 ayunos este día.',
-  limite_animos: 'Llegaste al límite de ánimos de hoy.',
-  limite_comentarios: 'Llegaste al límite de comentarios de hoy.',
-  animo_propio: 'No puedes darte ánimos a ti.',
-  sin_vela: 'Esa vela ya no está encendida.',
-  cuenta_suspendida: 'Tu cuenta está suspendida por romper las reglas del Gran Consejo. Puedes leer, pero no publicar.',
-  ya_reportado: 'Ya reportaste esto. Gracias.',
-  reporte_propio: 'No puedes reportar lo tuyo. Puedes borrarlo.',
-  limite_reportes: 'Llegaste al límite de reportes de hoy.',
-  no_encontrado: 'Ya no está disponible.',
-  solo_moderador: 'Solo para moderación.',
-  brasa_enviada: 'Ya le mandaste una brasa. Podrás mandar otra en unas horas.',
-  codigo_no_existe: 'Ese código no existe.',
-  codigo_propio: 'Ese es tu propio código.',
-  sin_solicitud: 'No hay solicitud pendiente.',
-  limite_solicitudes: 'Tienes muchas solicitudes sin responder. Espera a que te contesten.',
-  gremio_lleno: 'Ese gremio ya tiene 12 miembros.',
-  maximo_gremios: 'Puedes estar en 3 gremios como máximo.',
-  solo_lider: 'Solo quien lidera el gremio puede hacer esto.',
-  no_miembro: 'No eres parte de ese gremio.',
-  sin_perfil: 'Primero crea tu perfil.',
-  sin_sesion: 'Tu sesión terminó. Entra de nuevo.',
-  codigo_invalido: 'Código incorrecto o vencido. Usa el del último correo o pide uno nuevo.',
-  espera_reenvio: 'Espera un momento antes de pedir otro código.',
-  limite_correos: 'Se enviaron muchos correos seguidos. Intenta de nuevo en un rato.',
-  captcha: 'No pudimos comprobar que eres una persona. Inténtalo de nuevo.',
-  correo_invalido: 'Revisa tu correo: parece que está mal escrito.',
-  bloqueo_propio: 'No puedes bloquear tu propia cuenta.',
-  handle_tomado: 'Ese nombre de usuario ya está en uso.',
-  red: 'Sin conexión. Inténtalo más tarde.',
-  desconocido: 'Algo salió mal. Inténtalo más tarde.',
+  ayuno_48h: t('Los ayunos de 48 h o más no se publican ni cuentan para el juego. Hazlos solo con supervisión médica.'),
+  texto_bloqueado: t('Este texto no se puede publicar. Si el ayuno o la comida te están haciendo daño, busca apoyo.'),
+  dano_invalido: t('No se pudo registrar este ayuno.'),
+  fecha_invalida: t('Solo se pueden publicar ayunos de los últimos 2 días.'),
+  horas_invalidas: t('No se pudo registrar este ayuno.'),
+  limite_dia: t('Ya publicaste 3 ayunos este día.'),
+  limite_animos: t('Llegaste al límite de ánimos de hoy.'),
+  limite_comentarios: t('Llegaste al límite de comentarios de hoy.'),
+  animo_propio: t('No puedes darte ánimos a ti.'),
+  sin_vela: t('Esa vela ya no está encendida.'),
+  cuenta_suspendida: t('Tu cuenta está suspendida por romper las reglas del Gran Consejo. Puedes leer, pero no publicar.'),
+  ya_reportado: t('Ya reportaste esto. Gracias.'),
+  reporte_propio: t('No puedes reportar lo tuyo. Puedes borrarlo.'),
+  limite_reportes: t('Llegaste al límite de reportes de hoy.'),
+  no_encontrado: t('Ya no está disponible.'),
+  solo_moderador: t('Solo para moderación.'),
+  brasa_enviada: t('Ya le mandaste una brasa. Podrás mandar otra en unas horas.'),
+  codigo_no_existe: t('Ese código no existe.'),
+  codigo_propio: t('Ese es tu propio código.'),
+  sin_solicitud: t('No hay solicitud pendiente.'),
+  limite_solicitudes: t('Tienes muchas solicitudes sin responder. Espera a que te contesten.'),
+  gremio_lleno: t('Ese gremio ya tiene 12 miembros.'),
+  maximo_gremios: t('Puedes estar en 3 gremios como máximo.'),
+  solo_lider: t('Solo quien lidera el gremio puede hacer esto.'),
+  no_miembro: t('No eres parte de ese gremio.'),
+  sin_perfil: t('Primero crea tu perfil.'),
+  sin_sesion: t('Tu sesión terminó. Entra de nuevo.'),
+  codigo_invalido: t('Código incorrecto o vencido. Usa el del último correo o pide uno nuevo.'),
+  espera_reenvio: t('Espera un momento antes de pedir otro código.'),
+  limite_correos: t('Se enviaron muchos correos seguidos. Intenta de nuevo en un rato.'),
+  captcha: t('No pudimos comprobar que eres una persona. Inténtalo de nuevo.'),
+  correo_invalido: t('Revisa tu correo: parece que está mal escrito.'),
+  bloqueo_propio: t('No puedes bloquear tu propia cuenta.'),
+  handle_tomado: t('Ese nombre de usuario ya está en uso.'),
+  red: t('Sin conexión. Inténtalo más tarde.'),
+  desconocido: t('Algo salió mal. Inténtalo más tarde.'),
 };
 
 export class SocialError extends Error {
@@ -130,9 +132,9 @@ export function toSocialError(status, body) {
 
 // «Leyenda de la Vela» label for a row of legend_board.
 export function legendLabel(row) {
-  if (!row || !row.days) return 'Aún no hay días cumplidos en las últimas 4 semanas';
-  const d = row.days === 1 ? '1 día cumplido' : `${row.days} días cumplidos`;
-  return row.is_legend ? `Leyenda de la Vela · ${d}` : d;
+  if (!row || !row.days) return t('Aún no hay días cumplidos en las últimas 4 semanas');
+  const d = row.days === 1 ? t('1 día cumplido') : t`${row.days} días cumplidos`;
+  return row.is_legend ? t`Leyenda de la Vela · ${d}` : d;
 }
 
 // Boss bar for guild_week rows (all rows share the boss columns).
@@ -152,12 +154,12 @@ export function bossProgress(rows) {
 
 // «Velas encendidas»: preset nudges («brasas»). Index = embers.kind on the server (0–5). No health claims.
 export const EMBERS = [
-  { icon: '🔥', text: '¡Arde, Velador/a!' },
-  { icon: '🛡️', text: 'La Orden vela contigo.' },
-  { icon: '🌅', text: 'Ya viene el alba.' },
-  { icon: '⚔️', text: 'Hoy la Niebla no gana.' },
-  { icon: '🍲', text: '¡Guardia cumplida! Buen Fuego.' },
-  { icon: '🕯️', text: 'Descansar no es falta.' },
+  { icon: '🔥', text: t('¡Arde, Velador/a!') },
+  { icon: '🛡️', text: t('La Orden vela contigo.') },
+  { icon: '🌅', text: t('Ya viene el alba.') },
+  { icon: '⚔️', text: t('Hoy la Niebla no gana.') },
+  { icon: '🍲', text: t('¡Guardia cumplida! Buen Fuego.') },
+  { icon: '🕯️', text: t('Descansar no es falta.') },
 ];
 
 // Which nudges fit a vigil state ('encendida' | 'meta' | 'cumplida').
@@ -169,13 +171,13 @@ export function embersFor(state) {
 // Label for a vigil row. Never hours: only the state and a coarse share of the person's own goal.
 export function vigilLabel(row) {
   if (!row) return '';
-  if (row.state === 'cumplida') return 'Guardia cumplida';
-  if (row.state === 'meta') return 'Meta cumplida';
+  if (row.state === 'cumplida') return t('Guardia cumplida');
+  if (row.state === 'meta') return t('Meta cumplida');
   const p = Number(row.progress) || 0;
-  if (p >= 75) return 'Ya casi llega a su meta';
-  if (p >= 50) return 'A mitad de su guardia';
-  if (p >= 25) return 'Un cuarto del camino';
-  return 'Recién encendida';
+  if (p >= 75) return t('Ya casi llega a su meta');
+  if (p >= 50) return t('A mitad de su guardia');
+  if (p >= 25) return t('Un cuarto del camino');
+  return t('Recién encendida');
 }
 
 // Should the device tell the server about a vigil change? key = 'start|targetHours' or ''.
@@ -206,21 +208,21 @@ export const genderFromSex = (sex) => (GENDERS.includes(sex) ? sex : null);
 
 // Community rules of «El Gran Consejo». Shown before joining and in Perfil.
 export const COMMUNITY_RULES = [
-  'Respeto. Nada de insultos, burlas sobre el cuerpo, acoso ni odio.',
-  'Nada que empuje a ayunar de más: no retes ni presumas ayunos extremos ni des trucos para aguantar sin comer.',
-  'No des consejos médicos ni vendas productos o «curas».',
-  'Cuida la privacidad: no publiques datos ni fotos de otras personas.',
-  'Solo mayores de 18 años.',
-  'Si algo te preocupa, repórtalo. Lo que reciben 3 personas se oculta hasta que moderación lo revise.',
+  t('Respeto. Nada de insultos, burlas sobre el cuerpo, acoso ni odio.'),
+  t('Nada que empuje a ayunar de más: no retes ni presumas ayunos extremos ni des trucos para aguantar sin comer.'),
+  t('No des consejos médicos ni vendas productos o «curas».'),
+  t('Cuida la privacidad: no publiques datos ni fotos de otras personas.'),
+  t('Solo mayores de 18 años.'),
+  t('Si algo te preocupa, repórtalo. Lo que reciben 3 personas se oculta hasta que moderación lo revise.'),
 ];
 export const RULES_CONSEQUENCES =
-  'Quien rompe las reglas puede perder lo que publicó y su cuenta puede quedar suspendida por un tiempo o para siempre.';
+  t('Quien rompe las reglas puede perder lo que publicó y su cuenta puede quedar suspendida por un tiempo o para siempre.');
 export const REPORT_REASONS = [
-  'Insulto o acoso',
-  'Empuja a ayunar de más',
-  'Consejo médico o venta',
-  'Datos de otra persona',
-  'Otro',
+  t('Insulto o acoso'),
+  t('Empuja a ayunar de más'),
+  t('Consejo médico o venta'),
+  t('Datos de otra persona'),
+  t('Otro'),
 ];
 
 // ---- Sign-in helpers ----

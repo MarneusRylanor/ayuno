@@ -2,14 +2,15 @@
 // - They never replace fasting: no boss damage, only personal records and cosmetics.
 // - Daily play limit. Losing costs nothing. The stop button stays visible.
 import { dayKey } from './time.js';
+import { t } from '../i18n/index.js';
 
-export const LUZ = { id: 'luz', name: 'Luz Errante', seconds: 60, perDay: 3, onlyWhileFasting: true };
+export const LUZ = { id: 'luz', name: t('Luz Errante'), seconds: 60, perDay: 3, onlyWhileFasting: true };
 
-export const FORJA = { id: 'forja', name: 'Forja de Runas', size: 4, onlyInEatingWindow: true };
+export const FORJA = { id: 'forja', name: t('Forja de Runas'), size: 4, onlyInEatingWindow: true };
 export const RUNES = ['ᚠ', 'ᚢ', 'ᚦ', 'ᚨ', 'ᚱ', 'ᚲ', 'ᚷ', 'ᚹ', 'ᚺ', 'ᚾ', 'ᛁ', 'ᛃ'];
-export const RUNE_NAMES = ['Chispa', 'Brasa', 'Llama', 'Alba', 'Roble', 'Cuervo', 'Sierpe', 'Campana', 'Niebla', 'Vela', 'Corona', 'Ancestral'];
+export const RUNE_NAMES = [t('Chispa'), t('Brasa'), t('Llama'), t('Alba'), t('Roble'), t('Cuervo'), t('Sierpe'), t('Campana'), t('Niebla'), t('Vela'), t('Corona'), t('Ancestral')];
 
-export const ASEDIO = { id: 'asedio', name: 'Asedio de la Niebla', waves: 5, perDay: 1, towerCost: 5, maxFreeTowers: 4 };
+export const ASEDIO = { id: 'asedio', name: t('Asedio de la Niebla'), waves: 5, perDay: 1, towerCost: 5, maxFreeTowers: 4 };
 
 export function emptyMinigames() {
   return { luz: { plays: {}, best: 0, leaves: 0 }, forja: { bestTier: 0, bestScore: 0 }, asedio: { plays: {}, bestStars: 0, wins: 0 } };
@@ -46,8 +47,8 @@ export function playsLeft(mg, now = Date.now()) {
 }
 
 export function canPlayLuz(mg, fasting, now = Date.now()) {
-  if (LUZ.onlyWhileFasting && !fasting) return { ok: false, reason: 'Luz Errante se juega durante el ayuno.' };
-  if (playsLeft(mg, now) <= 0) return { ok: false, reason: 'Ya jugaste tus 3 partidas de hoy. Vuelve mañana.' };
+  if (LUZ.onlyWhileFasting && !fasting) return { ok: false, reason: t('Luz Errante se juega durante el ayuno.') };
+  if (playsLeft(mg, now) <= 0) return { ok: false, reason: t('Ya jugaste tus 3 partidas de hoy. Vuelve mañana.') };
   return { ok: true };
 }
 
@@ -74,7 +75,7 @@ export function recordLuz(mg, score, now = Date.now()) {
 // Board: array of 16 tiers (0 = empty, 1 = first rune). Two equal runes merge into the next tier.
 
 export function canPlayForja(fasting) {
-  return fasting ? { ok: false, reason: 'La Forja se enciende en tu ventana de comida.' } : { ok: true };
+  return fasting ? { ok: false, reason: t('La Forja se enciende en tu ventana de comida.') } : { ok: true };
 }
 
 export function newBoard(rng = Math.random, extra = 0) {
@@ -136,8 +137,8 @@ export function recordForja(mg, tier, score) {
 const isWeekend = (ms) => [0, 6].includes(new Date(ms).getDay());
 
 export function canPlayAsedio(mg, now = Date.now()) {
-  if (!isWeekend(now)) return { ok: false, reason: 'El Asedio llega el fin de semana: sábado y domingo.' };
-  if ((mg.asedio.plays[dayKey(now)] ?? 0) >= ASEDIO.perDay) return { ok: false, reason: 'Ya defendiste el campamento hoy. Vuelve mañana.' };
+  if (!isWeekend(now)) return { ok: false, reason: t('El Asedio llega el fin de semana: sábado y domingo.') };
+  if ((mg.asedio.plays[dayKey(now)] ?? 0) >= ASEDIO.perDay) return { ok: false, reason: t('Ya defendiste el campamento hoy. Vuelve mañana.') };
   return { ok: true };
 }
 

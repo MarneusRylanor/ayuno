@@ -3,6 +3,8 @@
 // Any protocol with fastHours >= MEDICAL_WARNING_HOURS requires explicit acknowledgement
 // of the medical-supervision warning before it can start (project safety rule).
 
+import { t } from '../i18n/index.js';
+
 export const MEDICAL_WARNING_HOURS = 48;
 
 export const PROTOCOLS = [
@@ -10,71 +12,71 @@ export const PROTOCOLS = [
     id: '12-12',
     name: '12:12',
     fastHours: 12,
-    level: 'Inicio',
-    description: 'Punto de partida: sin picoteo nocturno.',
+    level: t('Inicio', 'level'),
+    description: t('Punto de partida: sin picoteo nocturno.'),
   },
   {
     id: '14-10',
     name: '14:10',
     fastHours: 14,
-    level: 'Inicio',
-    description: 'Buen escalón; compatible con entrenar.',
+    level: t('Inicio', 'level'),
+    description: t('Buen escalón; compatible con entrenar.'),
   },
   {
     id: '16-8',
     name: '16:8',
     fastHours: 16,
-    level: 'Intermedio',
-    description: 'El protocolo de ventana diaria más estudiado.',
+    level: t('Intermedio'),
+    description: t('El protocolo de ventana diaria más estudiado.'),
   },
   {
     id: '18-6',
     name: '18:6',
     fastHours: 18,
-    level: 'Intermedio',
-    description: 'Poca evidencia propia; procura llegar a tu meta de proteína.',
+    level: t('Intermedio'),
+    description: t('Poca evidencia propia; procura llegar a tu meta de proteína.'),
   },
   {
     id: '20-4',
     name: '20:4',
     fastHours: 20,
-    level: 'Avanzado',
-    description: 'Poca evidencia; difícil comer suficiente proteína.',
+    level: t('Avanzado'),
+    description: t('Poca evidencia; difícil comer suficiente proteína.'),
   },
   {
     id: 'omad',
-    name: 'OMAD 23:1',
+    name: t('OMAD 23:1'),
     fastHours: 23,
-    level: 'Avanzado',
-    description: 'Una comida al día. Poca evidencia; más riesgo de atracón.',
+    level: t('Avanzado'),
+    description: t('Una comida al día. Poca evidencia; más riesgo de atracón.'),
   },
   {
     id: '24h',
     name: '24 h',
     fastHours: 24,
-    level: 'Avanzado',
-    description: 'Opcional, máximo una vez por semana, en días sin ejercicio largo.',
+    level: t('Avanzado'),
+    description: t('Opcional, máximo una vez por semana, en días sin ejercicio largo.'),
   },
   {
     id: '36h',
     name: '36 h',
     fastHours: 36,
-    level: 'Avanzado',
-    description: 'Ayuno largo: evita el ejercicio intenso y toma agua y sal.',
+    level: t('Avanzado'),
+    description: t('Ayuno largo: evita el ejercicio intenso y toma agua y sal.'),
   },
   {
     id: '48h',
     name: '48 h',
     fastHours: 48,
-    level: 'Supervisión médica',
-    description: 'Solo con supervisión médica.',
+    level: t('Supervisión médica'),
+    description: t('Solo con supervisión médica.'),
   },
   {
     id: '72h',
     name: '72 h',
     fastHours: 72,
-    level: 'Supervisión médica',
-    description: 'Solo con supervisión médica.',
+    level: t('Supervisión médica'),
+    description: t('Solo con supervisión médica.'),
   },
 ];
 
@@ -92,10 +94,10 @@ export function customProtocol(hours) {
   }
   return {
     id: `custom-${h}`,
-    name: `${h} h`,
+    name: t`${h} h`,
     fastHours: h,
-    level: h >= MEDICAL_WARNING_HOURS ? 'Supervisión médica' : 'Personalizado',
-    description: 'Ayuno personalizado.',
+    level: h >= MEDICAL_WARNING_HOURS ? t('Supervisión médica') : t('Personalizado'),
+    description: t('Ayuno personalizado.'),
   };
 }
 
