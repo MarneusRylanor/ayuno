@@ -1,5 +1,5 @@
 // Offline-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'fastheim-v21';
+const VERSION = 'fastheim-v23';
 const ASSETS = [
   './',
   'index.html',
@@ -17,6 +17,7 @@ const ASSETS = [
   'js/ui/survey-ui.js',
   'js/core/survey.js',
   'js/core/game.js',
+  'js/core/seasons.js',
   'js/ui/realm.js',
   'js/ui/guardian.js',
   'js/ui/motion.js',
@@ -26,6 +27,7 @@ const ASSETS = [
   'rive/manifest.json',
   'js/core/guardian.js',
   'img/logo/logo-96.jpg',
+  'img/rank/yelmo-256.jpg',
   'img/guardian/knight-336.png',
   'img/guardian/knight-224.png',
   'img/tree/tree-0-semilla-512.jpg',

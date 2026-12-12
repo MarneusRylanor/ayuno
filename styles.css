@@ -650,6 +650,13 @@ html[data-vt-dir="back"]::view-transition-new(root) { animation-name: vtInLeft; 
 .soc-flag { color: var(--muted); font-size: 14px; padding: 2px 6px; }
 .mod-item { border-color: color-mix(in srgb, var(--alert) 35%, transparent); }
 
+/* Loading screen: guardian helm glowing until the first view renders. */
+.splash { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.splash-helm { border-radius: 50%; -webkit-mask-image: radial-gradient(closest-side, #000 76%, transparent); mask-image: radial-gradient(closest-side, #000 76%, transparent); animation: splashGlow 1.6s ease-in-out infinite alternate; }
+.splash-name { font-size: 22px; font-weight: 750; letter-spacing: 0.2em; text-transform: uppercase; color: var(--amber, #FFB547); opacity: 0.9; }
+@keyframes splashGlow { from { filter: brightness(0.85) drop-shadow(0 0 6px rgba(255, 181, 71, 0.25)); transform: scale(0.98); } to { filter: brightness(1.1) drop-shadow(0 0 22px rgba(255, 140, 50, 0.6)); transform: scale(1.02); } }
+@media (prefers-reduced-motion: reduce) { .splash-helm { animation: none; } }
+
 /* Launch seasons (core/seasons.js): season final tag, weakness, boss art. */
 .boss-tag.final { left: auto; right: 12px; background: rgba(255, 181, 71, 0.18); color: #ffd28a; }
 .boss-weak { margin: 0 0 10px; color: var(--muted); }
