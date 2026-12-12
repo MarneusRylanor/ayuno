@@ -1,14 +1,14 @@
 import * as store from './core/store.js';
-import { PROTOCOLS, resolveProtocol, customProtocol, needsMedicalWarning, eatingWindowHours, MAX_CUSTOM_HOURS } from './core/protocols.js';
+import { PROTOCOLS, resolveProtocol, customProtocol, needsMedicalWarning, MAX_CUSTOM_HOURS } from './core/protocols.js';
 import { PHASES, PHASE_NOTE, LABELS, phaseAt, phasesForTarget } from './core/phases.js';
 import { HOUR, formatDuration, formatHoursShort, formatClock, formatDay, toLocalInputValue, fromLocalInputValue } from './core/time.js';
 import { progress, currentStreak, bestStreak, totals, lastDays, earnedBadges, fastHours, isCompleted } from './core/stats.js';
 import * as safety from './content/safety.js';
-import { BREAKS, BREAKS_MYTH, BREAK_FAST_TIPS, MOTIVATION } from './content/guide.js';
+import { BREAKS, BREAKS_MYTH, BREAK_FAST_TIPS } from './content/guide.js';
 import { launchConfetti } from './ui/confetti.js';
-import { runSurvey } from './ui/survey-ui.js';
-import { GOALS, EXPERIENCE, evaluate } from './core/survey.js';
-import { setGender, deriveGame, toggleHabit, rest, skipRetiredBoss, weekStart, nextWeek, classInfo } from './core/game.js';
+import { runSurvey, plainProtocol, reasonsList } from './ui/survey-ui.js';
+import { EXPERIENCE, evaluate } from './core/survey.js';
+import { setGender, deriveGame, toggleHabit, rest, skipRetiredBoss, weekStart, nextWeek, classInfo, HABIT_BONUS_MAX, HABIT_BONUS_EACH } from './core/game.js';
 import * as realm from './ui/realm.js';
 import { shareSheet } from './ui/share.js';
 import { playLuz } from './ui/games/luz.js';
@@ -23,6 +23,11 @@ import { mountTreeLife } from './ui/tree-life.js';
 import { deeds as treeDeeds } from './core/tree-life.js';
 
 const app = document.getElementById('app');
+const live = document.getElementById('live');
+const tabbar = document.querySelector('.tabbar');
+const TABS = ['timer', 'realm', 'progress', 'guide', 'me'];
+const TAB_TITLES = { timer: 'Ayuno', realm: 'Reino', progress: 'Progreso', guide: 'Guía', me: 'Perfil' };
+const MAX_START_AGE_HOURS = MAX_CUSTOM_HOURS; // a fast cannot start more than 7 days ago
 const sheetRoot = document.getElementById('sheet-root');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -34,6 +39,8 @@ let renderedTab = null;
 let tickTimer = null;
 let lastPhaseId = null;
 let goalNotified = false;
+let treeLife = null;
+let openPhase = null; // phase to unfold when Guía opens from the timer
 
 // ---------- helpers ----------
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -62,12 +69,39 @@ function toast(msg) {
   el.className = 'toast glass';
   el.textContent = msg;
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2700);
+  // Screen readers hear it from the single polite live region.
+  live.textContent = '';
+  setTimeout(() => (live.textContent = msg), 50);
+  setTimeout(() => el.remove(), 4100);
 }
 
 function readTab() {
   const t = location.hash.replace('#', '');
-  return ['timer', 'realm', 'phases', 'progress', 'guide'].includes(t) ? t : 'timer';
+  if (t === 'phases') return 'guide'; // Etapas now lives inside Guía
+  return TABS.includes(t) ? t : 'timer';
+}
+
+// Tabs replace the history entry: the back gesture leaves the app instead of replaying old tabs.
+function go(t) {
+  if (readTab() !== t || location.hash !== `#${t}`) history.replaceState(null, '', `#${t}`);
+  render();
+}
+
+// Two-tap confirmation for destructive buttons: the first tap arms it for a few seconds.
+function confirmTap(btn, label, run) {
+  const original = btn.innerHTML;
+  btn.addEventListener('click', () => {
+    if (btn.dataset.armed) return run();
+    btn.dataset.armed = '1';
+    btn.classList.add('armed');
+    btn.textContent = label;
+    setTimeout(() => {
+      if (!btn.isConnected) return;
+      delete btn.dataset.armed;
+      btn.classList.remove('armed');
+      btn.innerHTML = original;
+    }, 4000);
+  });
 }
 
 // Preview of the launch calendar before launch: localStorage 'fastheim-preview-launch' = 'YYYY-MM-DD'.
@@ -91,7 +125,15 @@ function ctx() {
 }
 
 function selectedProtocol() {
-  return resolveProtocol(state.settings.protocolId) ?? PROTOCOLS[2];
+  try {
+    return resolveProtocol(state.settings.protocolId) ?? PROTOCOLS[2];
+  } catch {
+    return PROTOCOLS[2];
+  }
+}
+
+function healthStatus() {
+  return state.profile ? evaluate(state.profile) : null;
 }
 
 function setPhaseColor(phase) {
@@ -99,20 +141,42 @@ function setPhaseColor(phase) {
 }
 
 // ---------- sheets ----------
+let sheetSeq = 0;
+function setBackgroundInert() {
+  const on = sheetRoot.childElementCount > 0;
+  document.body.classList.toggle('sheet-open', on);
+  app.inert = on;
+  tabbar.inert = on;
+}
+
 function openSheet(html, { dismissable = true, onMount } = {}) {
+  const opener = document.activeElement;
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
-  backdrop.innerHTML = `<div class="sheet glass" role="dialog" aria-modal="true"><div class="grabber"></div>${html}</div>`;
+  backdrop.innerHTML = `<div class="sheet glass" role="dialog" aria-modal="true" tabindex="-1"><div class="grabber" aria-hidden="true"></div>${html}</div>`;
   const sheet = backdrop.firstElementChild;
+  const heading = sheet.querySelector('h2');
+  if (heading) {
+    heading.id ||= `sheet-title-${(sheetSeq += 1)}`;
+    sheet.setAttribute('aria-labelledby', heading.id);
+  }
+  let closing = null;
   const close = () =>
-    new Promise((resolve) => {
+    (closing ??= new Promise((resolve) => {
       sheet.classList.add('closing');
       backdrop.classList.add('closing');
+      document.removeEventListener('keydown', onKey);
       setTimeout(() => {
         backdrop.remove();
+        setBackgroundInert();
+        if (opener?.isConnected) opener.focus?.({ preventScroll: true });
         resolve();
       }, reduceMotion ? 0 : 250);
-    });
+    }));
+  const onKey = (e) => {
+    if (e.key === 'Escape' && dismissable && backdrop === sheetRoot.lastElementChild) close();
+  };
+  document.addEventListener('keydown', onKey);
   if (dismissable) {
     backdrop.addEventListener('click', (e) => {
       if (e.target === backdrop) close();
@@ -122,7 +186,9 @@ function openSheet(html, { dismissable = true, onMount } = {}) {
     if (e.target.closest('[data-close]')) close();
   });
   sheetRoot.appendChild(backdrop);
+  setBackgroundInert();
   onMount?.(sheet, close);
+  sheet.focus({ preventScroll: true });
   motion.countUp(sheet);
   hydrateRive(sheet).then(() => sheet.querySelector('.guardian') && riveFire('knight', 'oath'));
   return close;
@@ -143,7 +209,7 @@ function ringSvg(targetHours, done) {
     })
     .join('');
   return `
-  <svg viewBox="0 0 320 320" role="img" aria-label="Progreso del ayuno">
+  <svg viewBox="0 0 320 320" id="ring-svg" role="progressbar" aria-label="Progreso del ayuno" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
     <defs>
       <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stop-color="#FFB547"/>
@@ -180,7 +246,7 @@ function updateRing(ratio) {
 // ---------- views ----------
 function viewTimer() {
   const a = state.active;
-  const proto = a ? resolveProtocol(a.protocolId) ?? customProtocol(a.targetHours) : selectedProtocol();
+  const proto = a ? resolveProtocolSafe(a.protocolId, a.targetHours) : selectedProtocol();
   const target = a ? a.targetHours : proto.fastHours;
   const streak = currentStreak(state.fasts);
   const now = Date.now();
@@ -191,28 +257,38 @@ function viewTimer() {
   lastPhaseId = a ? phase.id : null;
 
   const protoChips = PROTOCOLS.map(
-    (p) => `<button class="proto ${p.id === proto.id ? 'sel' : ''} ${needsMedicalWarning(p.fastHours) ? 'med' : ''}" data-proto="${p.id}">
+    (p) => `<button class="proto ${p.id === proto.id ? 'sel' : ''} ${needsMedicalWarning(p.fastHours) ? 'med' : ''}" data-proto="${p.id}" aria-pressed="${p.id === proto.id}">
       <b>${esc(p.name)}</b><span>${esc(p.level)}</span></button>`,
   ).join('');
   const isCustom = proto.id.startsWith('custom');
+  const health = a ? null : healthStatus();
+  const healthNote =
+    health && health.status !== 'ok'
+      ? `<button class="health-note ${health.status}" id="health-note"><span>${health.status === 'stop' ? 'Según tus respuestas, no se recomienda ayunar sin tu médico.' : 'Según tus respuestas, habla con tu médico antes de empezar.'}</span><b>Ver por qué</b></button>`
+      : '';
+  const streakChip = streak
+    ? `<span class="chip" role="img" aria-label="Racha: ${streak} ${streak === 1 ? 'día' : 'días'}"><span class="flame" aria-hidden="true">🔥</span><span aria-hidden="true">${streak} ${streak === 1 ? 'día' : 'días'}</span></span>`
+    : '';
+  // The 48 h warning follows the fast itself, not only its target.
+  const medical = needsMedicalWarning(target) || needsMedicalWarning(elapsedH);
 
   return `
   <section class="view">
     <header class="topbar">
       <div class="brand-logo rive-slot" data-rive="logo" data-size="44" aria-hidden="true"><img src="img/logo/logo-96.jpg" width="44" height="44" alt=""></div>
       <div class="topbar-title">
-        <h1>${a ? 'Ayunando' : 'Hoy'}</h1>
+        <h1 tabindex="-1">${a ? 'Ayunando' : 'Hoy'}</h1>
         <div class="sub">${esc(cap(formatDay(now)))}</div>
       </div>
-      ${a ? '<button class="chip stop-chip" id="stop-btn">✋ Detente</button>' : `<span class="chip" aria-label="Racha"><span class="flame">🔥</span>${streak} ${streak === 1 ? 'día' : 'días'}</span>`}
+      ${a ? '<button class="chip stop-chip" id="stop-btn"><span aria-hidden="true">✋ </span>Me siento mal</button>' : streakChip}
     </header>
 
     <div class="ring-wrap">
       ${ringSvg(target, a ? false : null)}
       <div class="ring-center">
         <div class="ring-state" id="ring-state">${a ? esc(phase.title) : 'Listo para empezar'}</div>
-        <div class="ring-time" id="ring-time">${a ? formatDuration(now - a.start) : formatHoursShort(target).replace(' ', ' ')}</div>
-        <div class="ring-sub" id="ring-sub">${a ? '' : esc(proto.name) + (eatingWindowHours(target) ? ` · ventana de ${eatingWindowHours(target)} h` : '')}</div>
+        <div class="ring-time" id="ring-time">${a ? formatDuration(now - a.start) : formatHoursShort(target).replace(' ', ' ')}</div>
+        <div class="ring-sub" id="ring-sub">${a ? '' : esc(idleSub(target, now))}</div>
         ${a ? '<div class="ring-pct" id="ring-pct"></div>' : ''}
       </div>
     </div>
@@ -223,64 +299,79 @@ function viewTimer() {
         <button class="time-box" id="edit-start"><div class="k">Inicio <span class="edit">Editar</span></div><div class="v">${esc(clockWithDay(a.start, now))}</div></button>
         <div class="time-box"><div class="k">Meta · ${esc(formatHoursShort(target))}</div><div class="v">${esc(clockWithDay(a.start + target * HOUR, now))}</div></div>
       </div>
-      ${needsMedicalWarning(target) ? `<div class="medical-banner">⚕️<div>${esc(safety.MEDICAL_WARNING)}</div></div>` : ''}
-      ${gd ? realm.liveStrip(state, gd, now) : ''}
-      <button class="cta end glass" id="end-btn">Terminar ayuno</button>`
-        : `<div class="protocols" role="listbox" aria-label="Protocolos">${protoChips}
-          <button class="proto ${isCustom ? 'sel' : ''}" data-proto="custom"><b>${isCustom ? esc(proto.name) : '＋'}</b><span>Personalizado</span></button></div>
+      ${medical ? `<div class="medical-banner"><span aria-hidden="true">⚕️</span><div>${esc(safety.MEDICAL_WARNING)}</div></div>` : ''}
+      <button class="cta end glass" id="end-btn">Terminar ayuno</button>
+      ${gd ? realm.liveStrip(state, gd, now) : ''}`
+        : `<div class="protocols" role="group" aria-label="Meta de ayuno">${protoChips}
+          <button class="proto ${isCustom ? 'sel' : ''}" data-proto="custom" aria-pressed="${isCustom}"><b>${isCustom ? esc(proto.name) : '＋'}</b><span>Personalizado</span></button></div>
         <p class="proto-desc">${esc(proto.description)}</p>
-        ${needsMedicalWarning(target) ? `<div class="medical-banner">⚕️<div>${esc(safety.MEDICAL_WARNING)}</div></div>` : ''}
+        ${healthNote}
         <button class="cta start" id="start-btn">Empezar ayuno</button>
-        <button class="btn block" id="past-btn" style="background:transparent;border:0;color:var(--muted)">Empecé antes · ajustar hora</button>`
+        <button class="btn block quiet" id="past-btn">Ya empecé · ajustar hora</button>`
     }
 
-    ${a ? phaseCard(phase, elapsedH) : ''}
-    <div class="motivation" id="motivation">${esc(MOTIVATION[Math.floor(now / 3.6e6) % MOTIVATION.length])}</div>
+    ${a ? phaseCard(phase, elapsedH, elapsedH >= target) : ''}
   </section>`;
 }
 
-function phaseCard(phase, elapsedH) {
+function resolveProtocolSafe(id, hours) {
+  try {
+    return resolveProtocol(id) ?? customProtocol(hours);
+  } catch {
+    return PROTOCOLS[2];
+  }
+}
+
+// Idle ring: when the fast would end if it started now.
+function idleSub(target, now) {
+  return `Terminas ${clockWithDay(now + target * HOUR, now)}`;
+}
+
+// `reached`: past the goal the card stops announcing what comes next (no nudge to keep going).
+function phaseCard(phase, elapsedH, reached = false) {
   const idx = PHASES.indexOf(phase);
   const next = PHASES[idx + 1];
   const fact = phase.facts[0];
   const range = Number.isFinite(phase.toHour) ? `${phase.fromHour}–${phase.toHour} h aprox.` : `Más de ${phase.fromHour} h`;
   const nextIn = next ? Math.max(0, next.fromHour - elapsedH) : 0;
   return `
-  <div class="card phase-card" id="phase-card" role="button" tabindex="0" aria-label="Ver detalle de la etapa">
+  <div class="card phase-card" id="phase-card" role="button" tabindex="0" data-phase="${esc(phase.id)}">
     <div class="phase-head"><span class="phase-dot"></span>
       <div><div class="phase-title">${esc(phase.title)}</div><div class="phase-range">${esc(range)}</div></div>
     </div>
     <p class="phase-fact">${tag(fact.label)}${esc(fact.text)}</p>
-    ${next ? `<div class="phase-next" id="phase-next">Siguiente: ${esc(next.title)} en ~${esc(formatHoursShort(nextIn))}</div>` : ''}
+    ${next && !reached ? `<div class="phase-next" id="phase-next">Siguiente: ${esc(next.title)} en ~${esc(formatHoursShort(nextIn))}</div>` : ''}
   </div>`;
 }
 
-function viewPhases() {
+// Etapas, folded inside Guía: only the current one (or the one opened from the timer) starts open.
+function phasesBlock() {
   const elapsedH = state.active ? (Date.now() - state.active.start) / HOUR : -1;
   const current = elapsedH >= 0 ? phaseAt(elapsedH) : null;
+  const openId = openPhase ?? current?.id ?? null;
   const items = PHASES.map((p) => {
     const range = Number.isFinite(p.toHour) ? `${p.fromHour}–${p.toHour} h` : `Más de ${p.fromHour} h`;
     return `
-    <div class="tl-item ${current?.id === p.id ? 'current' : ''}" style="--c:${p.color}">
+    <div class="tl-item ${current?.id === p.id ? 'current' : ''}" style="--c:${p.color}" id="phase-${esc(p.id)}">
       <span class="node"></span>
-      <div class="card">
-        <div class="phase-range">${esc(range)}${current?.id === p.id ? ' · <b style="color:var(--c)">Estás aquí</b>' : ''}</div>
-        <h3>${esc(p.title)}</h3>
-        ${p.medical ? `<div class="medical-banner">⚕️<div>${esc(safety.MEDICAL_WARNING)}</div></div>` : ''}
+      <details class="fold card" ${openId === p.id ? 'open' : ''}>
+        <summary><span><span class="phase-range">${esc(range)}${current?.id === p.id ? ' · <b style="color:var(--c)">Estás aquí</b>' : ''}${p.medical ? ' · Supervisión médica' : ''}</span><span class="fold-title">${esc(p.title)}</span></span></summary>
+        ${p.medical ? `<div class="medical-banner"><span aria-hidden="true">⚕️</span><div>${esc(safety.MEDICAL_WARNING)}</div></div>` : ''}
         <ul>${p.facts.map((f) => `<li>${tag(f.label)}${esc(f.text)}${sourceLine(f.sources)}</li>`).join('')}</ul>
         <details class="myths"><summary>Lo que se dice sin respaldo</summary>
           <ul>${p.myths.map((m) => `<li>${tag('CREENCIA')}${esc(m)}</li>`).join('')}</ul>
         </details>
-      </div>
+      </details>
     </div>`;
   }).join('');
   return `
-  <section class="view">
-    <header class="topbar"><div><h1>Etapas</h1><div class="sub">Lo medido frente a lo que se cree</div></div></header>
-    <p class="muted small" style="margin:0 4px 16px">${esc(PHASE_NOTE)}</p>
+    <h2 class="section-title" id="phases">Etapas del ayuno</h2>
+    <p class="muted small" style="margin:0 4px 12px">${esc(PHASE_NOTE)}</p>
+    <details class="fold card"><summary>Qué significan las etiquetas</summary>
+      <ul class="list" style="list-style:none;padding:0">${Object.entries(LABELS).map(([k, v]) => `<li>${tag(k)}${esc(v)}</li>`).join('')}</ul>
+    </details>
     <div class="timeline">${items}</div>
-    <div class="card">
-      <h2>Sin hora demostrada en personas</h2>
+    <details class="fold card"><summary>Sin hora demostrada en personas</summary>
       <ul class="list">
         <li>${tag('CREENCIA')}Autofagia a una hora concreta. Nadie la ha medido en personas.</li>
         <li>${tag('CREENCIA')}«Desintoxicación» o «limpieza de toxinas».</li>
@@ -289,12 +380,7 @@ function viewPhases() {
         <li>${tag('ANIMAL')}La regeneración de células madre de la sangre tras ayunos prolongados se vio en ratones.</li>
       </ul>
       <div class="src">Fuente: linea-de-tiempo-del-ayuno.md</div>
-    </div>
-    <div class="card">
-      <h2>Etiquetas</h2>
-      <ul class="list" style="list-style:none;padding:0">${Object.entries(LABELS).map(([k, v]) => `<li>${tag(k)}${esc(v)}</li>`).join('')}</ul>
-    </div>
-  </section>`;
+    </details>`;
 }
 
 function weekChart(days, targetHours) {
@@ -337,7 +423,19 @@ function weightChart(weights) {
     <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8B7CFF" stop-opacity=".45"/><stop offset="1" stop-color="#8B7CFF" stop-opacity="0"/></linearGradient></defs>
     <path d="${area}" fill="url(#wg)"/><path d="${line}" fill="none" stroke="#8B7CFF" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${x(pts.length - 1)}" cy="${y(pts[pts.length - 1].kg)}" r="4.5" fill="#fff"/>
-    <text x="10" y="${H - 1}">${min.toFixed(1)} kg</text><text x="${W - 10}" y="${H - 1}" text-anchor="end">${max.toFixed(1)} kg</text></svg>`;
+    <text x="10" y="${H - 1}">${pts[0].kg.toFixed(1)} kg</text><text x="${W - 10}" y="${H - 1}" text-anchor="end">${pts[pts.length - 1].kg.toFixed(1)} kg</text></svg>`;
+}
+
+const HISTORY_PREVIEW = 5;
+
+function histRow(f) {
+  const ok = isCompleted(f);
+  return `<div class="hist">
+    <span class="ok ${ok ? 'y' : 'n'}" role="img" aria-label="${ok ? 'Meta cumplida' : 'Meta no cumplida'}">${ok ? '✓' : '·'}</span>
+    <div class="main"><b>${esc(formatHoursShort(fastHours(f)))}</b> <span class="muted small">/ ${esc(String(f.targetHours))} h</span>
+      <div class="when">${esc(cap(formatDay(f.start)))}, ${esc(formatClock(f.start))} → ${esc(formatClock(f.end))}</div></div>
+    <button class="icon-btn" data-edit-fast="${esc(f.id)}" aria-label="Editar ayuno">✎</button>
+  </div>`;
 }
 
 function viewProgress() {
@@ -346,129 +444,156 @@ function viewProgress() {
   const target = state.active?.targetHours ?? selectedProtocol().fastHours;
   const lastW = state.weights[state.weights.length - 1];
   const firstW = state.weights[0];
-  const hist = state.fasts
-    .slice(0, 60)
-    .map((f) => {
-      const ok = isCompleted(f);
-      return `<div class="hist">
-        <span class="ok ${ok ? 'y' : 'n'}">${ok ? '✓' : '·'}</span>
-        <div class="main"><b>${esc(formatHoursShort(fastHours(f)))}</b> <span class="muted small">/ ${esc(String(f.targetHours))} h</span>
-          <div class="when">${esc(cap(formatDay(f.start)))}, ${esc(formatClock(f.start))} → ${esc(formatClock(f.end))}</div></div>
-        <button class="icon-btn" data-edit-fast="${esc(f.id)}" aria-label="Editar ayuno">✎</button>
-      </div>`;
-    })
-    .join('');
+  const hist = state.fasts.slice(0, HISTORY_PREVIEW).map(histRow).join('');
   return `
   <section class="view">
-    <header class="topbar"><div><h1>Progreso</h1><div class="sub">Tu constancia, en números</div></div></header>
+    <header class="topbar"><div><h1 tabindex="-1">Progreso</h1></div></header>
     <div class="stats">
-      <div class="stat"><div class="n">🔥 ${currentStreak(state.fasts)}</div><div class="l">Racha actual (días)</div></div>
+      <div class="stat"><div class="n"><span aria-hidden="true">🔥 </span>${currentStreak(state.fasts)}</div><div class="l">Racha actual (días)</div></div>
       <div class="stat"><div class="n">${bestStreak(state.fasts)}</div><div class="l">Mejor racha</div></div>
       <div class="stat"><div class="n">${Math.round(t.hours)}</div><div class="l">Horas en total</div></div>
       <div class="stat"><div class="n">${t.completed}<span class="muted" style="font-size:16px">/${t.count}</span></div><div class="l">Ayunos completados</div></div>
     </div>
 
-    <div class="section-title">Últimos 7 días</div>
+    <h2 class="section-title">Últimos 7 días</h2>
     <div class="card">${weekChart(lastDays(state.fasts, 7), target)}</div>
 
-    <div class="section-title">Insignias</div>
-    <div class="badges">${badges.map((b) => `<div class="badge ${b.earned ? 'on' : ''}" title="${esc(b.text)}"><span class="i">${b.icon}</span><span class="t">${esc(b.title)}</span></div>`).join('')}</div>
-
-    <div class="section-title">Peso</div>
+    <h2 class="section-title">Peso</h2>
     <div class="card">
       ${lastW ? `<div class="row" style="justify-content:space-between;margin-bottom:6px"><div><span class="big-num" style="font-size:32px">${lastW.kg.toFixed(1)}</span> <span class="muted">kg</span></div>
         ${firstW !== lastW ? `<div class="chip">${lastW.kg - firstW.kg <= 0 ? '↓' : '↑'} ${Math.abs(lastW.kg - firstW.kg).toFixed(1)} kg</div>` : ''}</div>` : ''}
       ${weightChart(state.weights)}
       <form class="row" id="weight-form" style="margin-top:10px">
-        <input class="input" id="weight-input" type="number" inputmode="decimal" step="0.1" min="20" max="400" placeholder="Peso de hoy (kg)" aria-label="Peso en kilogramos">
+        <input class="input" id="weight-input" type="text" inputmode="decimal" placeholder="Peso de hoy (kg)" aria-label="Peso en kilogramos" autocomplete="off">
         <button class="btn primary" type="submit">Guardar</button>
       </form>
       ${state.weights.length ? `<button class="btn block" id="weights-btn">Ver registros (${state.weights.length})</button>` : ''}
     </div>
 
-    <div class="section-title">Historial</div>
-    <div class="card">${hist || '<div class="empty">Aún no hay ayunos. El primero es el más importante.</div>'}
-      <button class="btn block" id="add-past">＋ Añadir ayuno pasado</button>
+    <div class="section-head"><h2 class="section-title">Historial</h2><button class="btn small-btn" id="add-past">＋ Añadir</button></div>
+    <div class="card">${hist || '<div class="empty">Aún no hay ayunos.</div>'}
+      ${state.fasts.length > HISTORY_PREVIEW ? `<button class="btn block" id="history-btn">Ver todo (${state.fasts.length})</button>` : ''}
     </div>
+
+    <h2 class="section-title">Insignias</h2>
+    <div class="badges">${badges.map((b) => `<div class="badge ${b.earned ? 'on' : ''}" role="img" aria-label="${esc(b.title)}: ${b.earned ? 'conseguida' : esc(b.text)}"><span class="i" aria-hidden="true">${b.icon}</span><span class="t" aria-hidden="true">${esc(b.title)}</span></div>`).join('')}</div>
   </section>`;
 }
 
+function historySheet() {
+  openSheet(`<h2>Historial</h2><div>${state.fasts.map(histRow).join('')}</div><div class="actions"><button class="btn" data-close>Cerrar</button></div>`, {
+    onMount(sheet, close) {
+      sheet.addEventListener('click', async (e) => {
+        const id = e.target.closest('[data-edit-fast]')?.dataset.editFast;
+        if (!id) return;
+        await close();
+        fastSheet(state.fasts.find((f) => f.id === id));
+      });
+    },
+  });
+}
+
+// Guía: safety first (stop signs open, the rest one tap away), then the evidence.
 function viewGuide() {
-  const brk = BREAKS.map((g) => {
+  const brk = BREAKS.map((g, i) => {
     const color = { ok: 'var(--mint)', gray: 'var(--amber)', break: 'var(--alert)' }[g.level];
-    return `<div class="brk-group"><div class="brk-head"><span class="d" style="background:${color}"></span>${esc(g.title)}</div>
-      ${g.items.map((i) => `<div class="brk-item">${esc(i.name)} ${tag(i.label)}${i.note ? `<div class="note">${esc(i.note)}</div>` : ''}</div>`).join('')}</div>`;
+    return `<details class="fold brk-group" ${i === 0 ? 'open' : ''}><summary><span class="brk-head"><span class="d" style="background:${color}"></span>${esc(g.title)}</span></summary>
+      ${g.items.map((it) => `<div class="brk-item">${esc(it.name)} ${tag(it.label)}${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}</div>`).join('')}</details>`;
   }).join('');
-  const notifOn = 'Notification' in window && Notification.permission === 'granted';
   return `
   <section class="view">
-    <header class="topbar"><div><h1>Guía</h1><div class="sub">Seguridad primero</div></div></header>
+    <header class="topbar"><div><h1 tabindex="-1">Guía</h1></div></header>
 
     <div class="card alert">
       <h2>Detente ya si notas</h2>
       <ul class="list">${safety.STOP_NOW.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
       <p class="action">${esc(safety.STOP_NOW_ACTION)}</p>
     </div>
-    <div class="card alert">
-      <h2>Urgencias</h2>
+    <details class="fold card alert">
+      <summary>Urgencias</summary>
       <ul class="list">${safety.EMERGENCY.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
       <p class="action">${esc(safety.EMERGENCY_ACTION)}</p>
-    </div>
-    <div class="card">
-      <h2>No ayunes sin médico si…</h2>
+    </details>
+    <details class="fold card">
+      <summary>No ayunes sin médico si…</summary>
       <p class="muted small" style="margin-top:0">No recomendado:</p>
       <ul class="list">${safety.NOT_RECOMMENDED.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
       <p class="muted small">Solo con supervisión médica:</p>
       <ul class="list">${safety.MEDICAL_SUPERVISION.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
-    </div>
+    </details>
 
-    <div class="section-title">¿Rompe mi ayuno?</div>
+    ${phasesBlock()}
+
+    <h2 class="section-title">¿Rompe mi ayuno?</h2>
     <div class="card">${brk}<p class="small" style="margin:6px 0 0">${tag('CREENCIA')}${esc(BREAKS_MYTH.replace('CREENCIA: ', ''))}</p>
       <div class="src">Fuente: que-rompe-el-ayuno.md (estudios leídos solo en resumen)</div></div>
 
-    <div class="section-title">Cómo romper el ayuno</div>
+    <h2 class="section-title">Cómo romper el ayuno</h2>
     <div class="card"><p style="margin:0 0 8px">${esc(BREAK_FAST_TIPS.daily)}</p><p style="margin:0">${esc(BREAK_FAST_TIPS.long)}</p>
       <div class="src">Fuente: informe general (fuentes sin comprobar una por una)</div></div>
 
+    <p class="footer-note">${esc(safety.DISCLAIMER)}</p>
+  </section>`;
+}
+
+// Perfil: your plan, alerts and your data. Everything that is a setting lives here.
+function viewMe() {
+  const notifOn = 'Notification' in window && Notification.permission === 'granted';
+  return `
+  <section class="view">
+    <header class="topbar"><div><h1 tabindex="-1">Perfil</h1></div></header>
+
     ${profileCard()}
 
-    <div class="section-title">Ajustes y datos</div>
+    ${
+      'Notification' in window
+        ? `<h2 class="section-title">Avisos</h2>
     <div class="card">
-      ${'Notification' in window ? `<button class="btn block" id="notif-btn" ${notifOn ? 'disabled' : ''}>${notifOn ? '🔔 Aviso de meta activado' : '🔔 Avisarme al llegar a la meta'}</button>
-      <p class="muted small" style="margin:6px 2px 0">En iPhone funciona con la app instalada en la pantalla de inicio.</p>` : ''}
+      <button class="btn block" style="margin-top:0" id="notif-btn" ${notifOn ? 'disabled' : ''}>${notifOn ? '🔔 Aviso de meta activado' : '🔔 Avisarme al llegar a la meta'}</button>
+      <p class="muted small" style="margin:8px 2px 0">Avisa con la app abierta. En iPhone, instálala en la pantalla de inicio.</p>
+    </div>`
+        : ''
+    }
+
+    <h2 class="section-title">Tus datos</h2>
+    <div class="card">
+      <p class="muted small" style="margin:0 2px 4px">Se guardan solo en este dispositivo.</p>
       <button class="btn block" id="export-btn">Exportar copia (JSON)</button>
       <label class="btn block" style="display:flex;align-items:center;justify-content:center">Importar copia<input type="file" id="import-input" accept="application/json,.json" hidden></label>
       <button class="btn block danger" id="reset-btn">Borrar todos los datos</button>
-      <p class="muted small" style="margin:10px 2px 0">Tus datos se guardan solo en este dispositivo.</p>
     </div>
-    <p class="footer-note">${esc(safety.DISCLAIMER)}</p>
   </section>`;
 }
 
 function viewRealmTab() {
   if (!state.game) {
-    return `<section class="view"><header class="topbar"><div><h1 class="epic">Reino</h1></div></header>
-      <div class="card"><p>Completa la encuesta para crear tu personaje.</p><button class="cta start" id="survey-btn">Crear personaje</button></div></section>`;
+    return `<section class="view"><header class="topbar"><div><h1 class="epic" tabindex="-1">Reino</h1></div></header>
+      <div class="card"><p>Haz tu plan para crear tu personaje.</p><button class="cta start" id="survey-btn">Hacer mi plan</button></div></section>`;
   }
-  // Social entry card goes at the end of the Reino view.
-  return realm.viewRealm(state, game()).replace(/<\/section>\s*$/, `${social.entryCard()}</section>`);
+  // The social entry goes right under the hero card.
+  return realm.viewRealm(state, game()).replace('<!--social-->', social.entryCard());
 }
 
 // ---------- render ----------
 function render() {
+  if (location.hash === '#phases') history.replaceState(null, '', '#guide');
   tab = readTab();
   const first = renderedTab === null;
   const changed = renderedTab !== tab;
   const dir = first || !changed ? 0 : Math.sign(motion.TAB_ORDER.indexOf(tab) - motion.TAB_ORDER.indexOf(renderedTab));
   renderedTab = tab;
+  document.title = `${TAB_TITLES[tab]} · Fastheim`;
   document.querySelectorAll('.tab').forEach((b) => {
     const on = b.dataset.tab === tab;
     b.classList.toggle('active', on);
-    b.setAttribute('aria-current', on ? 'page' : 'false');
+    if (on) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
   });
   const y = window.scrollY;
+  treeLife?.stop();
+  treeLife = null;
   const swapped = motion.swapView(app, () => {
-    app.innerHTML = { timer: viewTimer, realm: viewRealmTab, phases: viewPhases, progress: viewProgress, guide: viewGuide }[tab]();
+    app.innerHTML = { timer: viewTimer, realm: viewRealmTab, progress: viewProgress, guide: viewGuide, me: viewMe }[tab]();
     if (tab !== 'timer' && !state.active) setPhaseColor(PHASES[0]);
     bind();
     tick();
@@ -481,13 +606,20 @@ function render() {
       clearTimeout(render.freshT);
       render.freshT = setTimeout(() => app.classList.remove('fresh'), 1600);
       motion.countUp(app);
-      motion.moveTabPill(document.querySelector('.tabbar'));
+      motion.moveTabPill(tabbar);
+      // Move reading focus to the new screen (not on first paint, not while a dialog is open).
+      if (!first && !app.inert) app.querySelector('h1')?.focus({ preventScroll: true });
+      if (tab === 'guide' && openPhase) {
+        document.getElementById(`phase-${openPhase}`)?.scrollIntoView({ block: 'start' });
+        openPhase = null;
+      }
     }
+    app.querySelector('.proto.sel')?.scrollIntoView({ block: 'nearest', inline: 'center' });
     pruneRive();
     hydrateRive(app).then(() => riveSet(heroKey(), 'fasting', !!state.active));
     const tree = app.querySelector('#tree-life');
     if (tree)
-      mountTreeLife(tree, {
+      treeLife = mountTreeLife(tree, {
         stage: Number(tree.dataset.stage),
         vitality: Number(tree.dataset.vitality),
         fasting: !!state.active,
@@ -508,7 +640,12 @@ function heroKey() {
 function tick() {
   const a = state.active;
   if (!a) {
-    if (tab === 'timer') updateRing(0);
+    if (tab === 'timer') {
+      updateRing(0);
+      const idle = document.getElementById('ring-sub');
+      const text = idleSub(selectedProtocol().fastHours, Date.now());
+      if (idle && idle.textContent !== text) idle.textContent = text;
+    }
     return;
   }
   const now = Date.now();
@@ -521,7 +658,7 @@ function tick() {
     setPhaseColor(phase);
     if (crossed) {
       toast(`Nueva etapa: ${phase.title}`);
-      if (tab === 'timer' || tab === 'phases') render();
+      if (tab === 'timer' || tab === 'guide') render();
       const ring = document.querySelector('.ring-wrap');
       if (ring) {
         ring.classList.add('phase-up');
@@ -544,12 +681,19 @@ function tick() {
   const timeEl = document.getElementById('ring-time');
   if (timeEl) timeEl.textContent = formatDuration(p.elapsedMs);
   const sub = document.getElementById('ring-sub');
-  if (sub) sub.textContent = p.done ? `Meta +${formatDuration(p.elapsedMs - a.targetHours * HOUR).slice(0, 5)}` : `Faltan ${formatDuration(p.remainingMs)}`;
+  if (sub) sub.textContent = p.done ? `Meta cumplida · +${formatHoursShort((p.elapsedMs - a.targetHours * HOUR) / HOUR)}` : `Faltan ${formatDuration(p.remainingMs)}`;
+  const ring = document.getElementById('ring-svg');
+  const pctNow = String(Math.min(100, Math.floor(p.ratio * 100)));
+  if (ring && ring.getAttribute('aria-valuenow') !== pctNow) {
+    ring.setAttribute('aria-valuenow', pctNow);
+    ring.setAttribute('aria-valuetext', p.done ? 'Meta cumplida' : `${pctNow} %, faltan ${formatHoursShort(p.remainingMs / HOUR)}`);
+  }
   const pct = document.getElementById('ring-pct');
   if (pct) pct.textContent = `${Math.floor(p.ratio * 100)} %`;
   const next = PHASES[PHASES.indexOf(phase) + 1];
   const nextEl = document.getElementById('phase-next');
-  if (nextEl && next) nextEl.textContent = `Siguiente: ${next.title} en ~${formatHoursShort(Math.max(0, next.fromHour - elapsedH))}`;
+  if (nextEl && p.done) nextEl.remove();
+  else if (nextEl && next) nextEl.textContent = `Siguiente: ${next.title} en ~${formatHoursShort(Math.max(0, next.fromHour - elapsedH))}`;
   document.querySelectorAll('.ring-tick').forEach((t) => t.classList.toggle('passed', elapsedH >= Number(t.dataset.h)));
 }
 
@@ -564,7 +708,8 @@ async function notifyGoal() {
 // ---------- actions ----------
 function startFlow(startMs = Date.now()) {
   const proto = selectedProtocol();
-  const go = () => {
+  const begin = () => {
+    if (state.active) return; // double tap
     goalNotified = Date.now() - startMs >= proto.fastHours * HOUR;
     commit(store.startFast(state, { start: startMs, targetHours: proto.fastHours, protocolId: proto.id }));
     const ring = document.querySelector('.ring-wrap');
@@ -575,7 +720,7 @@ function startFlow(startMs = Date.now()) {
     }
     riveSet(heroKey(), 'fasting', true);
   };
-  if (!needsMedicalWarning(proto.fastHours)) return go();
+  if (!needsMedicalWarning(proto.fastHours)) return begin();
   openSheet(
     `<h2>⚕️ Supervisión médica</h2><p>${esc(safety.MEDICAL_WARNING)}</p>
     <label class="check"><input type="checkbox" id="med-ok"> Entiendo el aviso y haré este ayuno con supervisión médica.</label>
@@ -588,11 +733,19 @@ function startFlow(startMs = Date.now()) {
         btn.addEventListener('click', async () => {
           commit({ ...state, settings: { ...state.settings, medicalAckAt: Date.now() } }, { rerender: false });
           await close();
-          go();
+          begin();
         });
       },
     },
   );
+}
+
+// Start times: not in the future, not older than the longest fast the app allows.
+function startError(ms, now = Date.now()) {
+  if (!ms) return 'Elige una fecha y hora.';
+  if (ms > now) return 'Elige una hora pasada.';
+  if (now - ms > MAX_START_AGE_HOURS * HOUR) return 'El inicio no puede ser de hace más de 7 días.';
+  return null;
 }
 
 function pastStartSheet() {
@@ -605,7 +758,8 @@ function pastStartSheet() {
       onMount(sheet, close) {
         sheet.querySelector('#ps-go').addEventListener('click', async () => {
           const ms = fromLocalInputValue(sheet.querySelector('#ps').value);
-          if (!ms || ms > Date.now()) return toast('Elige una hora pasada.');
+          const err = startError(ms);
+          if (err) return toast(err);
           await close();
           startFlow(ms);
         });
@@ -618,14 +772,16 @@ function editStartSheet() {
   openSheet(
     `<h2>Editar inicio</h2>
     <label class="field" for="es">Inicio del ayuno</label><input class="input" style="width:100%" type="datetime-local" id="es" value="${toLocalInputValue(state.active.start)}" max="${toLocalInputValue(Date.now())}">
-    <div class="actions"><button class="btn primary" id="es-save">Guardar</button>
-    <button class="btn danger" id="es-cancel-fast">Descartar este ayuno</button><button class="btn" data-close>Cerrar</button></div>`,
+    <div class="actions"><button class="btn primary" id="es-save">Guardar</button><button class="btn" data-close>Cerrar</button>
+    <button class="btn danger" id="es-cancel-fast">Descartar este ayuno</button></div>`,
     {
       onMount(sheet, close) {
         sheet.querySelector('#es-save').addEventListener('click', async () => {
           const ms = fromLocalInputValue(sheet.querySelector('#es').value);
+          const err = startError(ms);
+          if (err) return toast(err);
           try {
-            const next = store.editActiveStart(state, ms ?? NaN);
+            const next = store.editActiveStart(state, ms);
             goalNotified = Date.now() - ms >= next.active.targetHours * HOUR;
             await close();
             commit(next);
@@ -633,7 +789,7 @@ function editStartSheet() {
             toast(e.message);
           }
         });
-        sheet.querySelector('#es-cancel-fast').addEventListener('click', async () => {
+        confirmTap(sheet.querySelector('#es-cancel-fast'), '¿Seguro? Toca otra vez para descartar', async () => {
           await close();
           commit(store.cancelFast(state));
           toast('Ayuno descartado.');
@@ -642,6 +798,8 @@ function editStartSheet() {
     },
   );
 }
+
+const MIN_FAST_MS = 5 * 60 * 1000;
 
 function endSheet() {
   const a = state.active;
@@ -654,19 +812,30 @@ function endSheet() {
       onMount(sheet, close) {
         const input = sheet.querySelector('#ee');
         const summary = sheet.querySelector('#end-summary');
+        // The field only has minutes: unless the user edits it, the fast ends at this very moment.
+        let touched = false;
+        const endMs = () => (touched ? fromLocalInputValue(input.value) ?? Date.now() : Date.now());
         const upd = () => {
-          const end = fromLocalInputValue(input.value) ?? Date.now();
-          const h = (end - a.start) / HOUR;
-          summary.textContent =
-            h >= a.targetHours
-              ? `Llevas ${formatHoursShort(h)}. Meta cumplida.`
-              : `Llevas ${formatHoursShort(Math.max(0, h))} de ${a.targetHours} h. Terminar antes también es una buena decisión si tu cuerpo lo pide.`;
+          const h = (endMs() - a.start) / HOUR;
+          summary.textContent = h >= a.targetHours ? `Llevas ${formatHoursShort(h)}. Meta cumplida.` : `Llevas ${formatHoursShort(Math.max(0, h))} de ${a.targetHours} h.`;
         };
-        input.addEventListener('input', upd);
+        input.addEventListener('input', () => {
+          touched = true;
+          upd();
+        });
         upd();
-        sheet.querySelector('#ee-go').addEventListener('click', async () => {
-          let end = fromLocalInputValue(input.value) ?? Date.now();
-          end = Math.min(Math.max(end, a.start), Date.now());
+        const goBtn = sheet.querySelector('#ee-go');
+        goBtn.addEventListener('click', async () => {
+          if (goBtn.disabled || !state.active) return;
+          goBtn.disabled = true;
+          const end = Math.min(Math.max(endMs(), a.start), Date.now());
+          if (end - a.start < MIN_FAST_MS) {
+            // An accidental start is not a fast: nothing to record or celebrate.
+            await close();
+            commit(store.cancelFast(state));
+            toast('Menos de 5 min: no se guardó.');
+            return;
+          }
           const before = earnedBadges(state.fasts, state.weights).filter((b) => b.earned).map((b) => b.id);
           const gBefore = game();
           const { state: next, fast } = store.endFast(state, end);
@@ -698,12 +867,12 @@ function celebrate(fast, badgesBefore, gBefore = null) {
       <div class="medal">${ok ? (shown ? shown.icon : '✨') : '🌙'}</div>
       <h2>${ok ? '¡Ayuno completado!' : 'Ayuno registrado'}</h2>
       <div class="big-num">${esc(formatHoursShort(h))}</div>
-      <p class="muted">${ok ? `Racha: ${streak} ${streak === 1 ? 'día' : 'días'} 🔥` : 'Cada hora cuenta. Retirada a tiempo: el Fuego del Campamento te espera.'}</p>
-      ${councilVerdict(fast, ok, gAfter)}
-      ${gAfter ? realm.battleResult(gBefore, gAfter, fast.id) : ''}
-      ${social.publishBlock(fast, gAfter?.scores.get(fast.id)?.damage ?? 0)}
+      ${ok ? `<p class="muted">Racha: ${streak} ${streak === 1 ? 'día' : 'días'} 🔥</p>` : ''}
+      ${gAfter ? realm.battleResult(gBefore, gAfter, fast.id, h) : ''}
       ${newBadges.map((b) => `<div class="chip" style="margin:4px">${b.icon} Nueva insignia: ${esc(b.title)}</div>`).join('')}
-      <div class="card" style="text-align:left;margin-top:16px"><h2>Al romper el ayuno</h2><p style="margin:0">${esc(h >= 24 ? BREAK_FAST_TIPS.long : BREAK_FAST_TIPS.daily)}</p></div>
+      ${councilVerdict(fast, ok, gAfter)}
+      ${social.publishBlock(fast, gAfter?.scores.get(fast.id)?.damage ?? 0)}
+      ${state.fasts.length === 1 || h >= 24 ? `<div class="card" style="text-align:left;margin-top:16px"><h2>Al romper el ayuno</h2><p style="margin:0">${esc(h >= 24 ? BREAK_FAST_TIPS.long : BREAK_FAST_TIPS.daily)}</p></div>` : ''}
       <div class="actions"><button class="cta start" data-close>Listo</button></div>
     </div>`,
     {
@@ -732,13 +901,14 @@ function celebrate(fast, badgesBefore, gBefore = null) {
 function customSheet() {
   openSheet(
     `<h2>Ayuno personalizado</h2>
-    <label class="field" for="ch">Horas de ayuno</label>
+    <form id="ch-form"><label class="field" for="ch">Horas de ayuno</label>
     <input class="input" style="width:100%" type="number" inputmode="numeric" id="ch" min="1" max="${MAX_CUSTOM_HOURS}" value="${selectedProtocol().fastHours}">
     <p class="muted small">De 48 horas en adelante: solo con supervisión médica.</p>
-    <div class="actions"><button class="btn primary" id="ch-save">Usar</button><button class="btn" data-close>Cancelar</button></div>`,
+    <div class="actions"><button class="btn primary" type="submit">Usar</button><button type="button" class="btn" data-close>Cancelar</button></div></form>`,
     {
       onMount(sheet, close) {
-        sheet.querySelector('#ch-save').addEventListener('click', async () => {
+        sheet.querySelector('#ch-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
           try {
             const p = customProtocol(sheet.querySelector('#ch').value);
             await close();
@@ -759,9 +929,9 @@ function fastSheet(fast) {
     `<h2>${isNew ? 'Añadir ayuno' : 'Editar ayuno'}</h2>
     <label class="field" for="fs">Inicio</label><input class="input" style="width:100%" type="datetime-local" id="fs" value="${toLocalInputValue(f.start)}">
     <label class="field" for="fe">Fin</label><input class="input" style="width:100%" type="datetime-local" id="fe" value="${toLocalInputValue(f.end)}">
-    <label class="field" for="ft">Meta (horas)</label><input class="input" style="width:100%" type="number" id="ft" min="1" max="${MAX_CUSTOM_HOURS}" value="${f.targetHours}">
-    <div class="actions"><button class="btn primary" id="fs-save">Guardar</button>
-    ${isNew ? '' : '<button class="btn danger" id="fs-del">Eliminar</button>'}<button class="btn" data-close>Cancelar</button></div>`,
+    <label class="field" for="ft">Meta (horas)</label><input class="input" style="width:100%" type="number" inputmode="numeric" id="ft" min="1" max="${MAX_CUSTOM_HOURS}" value="${f.targetHours}">
+    <div class="actions"><button class="btn primary" id="fs-save">Guardar</button><button class="btn" data-close>Cancelar</button>
+    ${isNew ? '' : '<button class="btn danger" id="fs-del">Borrar</button>'}</div>`,
     {
       onMount(sheet, close) {
         sheet.querySelector('#fs-save').addEventListener('click', async () => {
@@ -770,6 +940,7 @@ function fastSheet(fast) {
           const targetHours = Math.round(Number(sheet.querySelector('#ft').value));
           if (!start || !end || end <= start) return toast('El fin debe ser después del inicio.');
           if (end > Date.now()) return toast('El fin no puede estar en el futuro.');
+          if (end - start > MAX_CUSTOM_HOURS * HOUR) return toast(`Un ayuno no puede durar más de ${MAX_CUSTOM_HOURS} h.`);
           if (!(targetHours >= 1 && targetHours <= MAX_CUSTOM_HOURS)) return toast('Meta no válida.');
           let next;
           if (isNew) {
@@ -780,11 +951,13 @@ function fastSheet(fast) {
           await close();
           commit(next);
         });
-        sheet.querySelector('#fs-del')?.addEventListener('click', async () => {
-          await close();
-          commit(store.deleteFast(state, f.id));
-          toast('Ayuno eliminado.');
-        });
+        const del = sheet.querySelector('#fs-del');
+        if (del)
+          confirmTap(del, '¿Seguro? Toca otra vez para borrar', async () => {
+            await close();
+            commit(store.deleteFast(state, f.id));
+            toast('Ayuno borrado.');
+          });
       },
     },
   );
@@ -794,16 +967,16 @@ function weightsSheet() {
   const rows = [...state.weights]
     .reverse()
     .map((w) => `<div class="hist"><div class="main"><b>${w.kg.toFixed(1)} kg</b><div class="when">${esc(cap(formatDay(w.at)))}, ${esc(formatClock(w.at))}</div></div>
-      <button class="icon-btn" data-del-weight="${esc(w.id)}" aria-label="Eliminar">✕</button></div>`)
+      <button class="icon-btn" data-del-weight="${esc(w.id)}" aria-label="Borrar registro">✕</button></div>`)
     .join('');
   openSheet(`<h2>Registros de peso</h2><div>${rows}</div><div class="actions"><button class="btn" data-close>Cerrar</button></div>`, {
     onMount(sheet) {
-      sheet.addEventListener('click', (e) => {
-        const id = e.target.closest('[data-del-weight]')?.dataset.delWeight;
-        if (!id) return;
-        commit(store.deleteWeight(state, id));
-        e.target.closest('.hist').remove();
-      });
+      sheet.querySelectorAll('[data-del-weight]').forEach((btn) =>
+        confirmTap(btn, 'Borrar', () => {
+          commit(store.deleteWeight(state, btn.dataset.delWeight));
+          btn.closest('.hist').remove();
+        }),
+      );
     },
   });
 }
@@ -813,29 +986,34 @@ function startSurvey(dismissable) {
     initial: state.profile ?? {},
     dismissable,
     onDone(profile, result) {
-      const first = !state.profile;
-      commit(store.saveProfile(state, profile, { protocolId: state.active ? null : result.protocolId }));
-      if (result.protocolId) toast(`Plan guardado: empieza con ${resolveProtocol(result.protocolId).name}.`);
-      location.hash = 'timer';
-      if (first) guardianSheet(openSheet, 'welcome', 'welcome', {}, { cta: 'Enciendo mi Vela' });
+      // Any health flag starts at the gentlest protocol, never the 16:8 default. A running fast keeps its own.
+      const protocolId = state.active ? null : result.protocolId ?? '12-12';
+      commit(store.saveProfile(state, profile, { protocolId }), { rerender: false });
+      go('timer');
     },
   });
 }
 
 function profileCard() {
   const p = state.profile;
-  if (!p) return '';
+  if (!p) {
+    return `<div class="card"><p style="margin-top:0">Aún no tienes plan.</p><button class="cta start" id="survey-btn">Hacer mi plan</button></div>`;
+  }
   const r = evaluate(p);
-  const status = { ok: 'Sin alertas de salud', doctor: 'Consulta a tu médico', stop: 'No recomendado sin médico' }[r.status];
-  return `<div class="section-title">Tu perfil</div>
-    <div class="card">
-      <div class="stats">
-        <div class="stat"><div class="n">${r.bmi?.toFixed(1) ?? '—'}</div><div class="l">IMC (con el peso de la encuesta)</div></div>
-        <div class="stat"><div class="n" style="font-size:20px">${esc(r.protocolId ? resolveProtocol(r.protocolId).name : '—')}</div><div class="l">Sugerido al inicio</div></div>
-      </div>
-      <p class="small" style="margin:12px 2px 0">${esc(GOALS[p.goal])} · ${esc(EXPERIENCE[p.experience].label)}</p>
-      <p class="small ${r.status === 'ok' ? 'muted' : ''}" style="margin:4px 2px 0;${r.status === 'ok' ? '' : 'color:var(--alert)'}">${esc(status)}</p>
-      <button class="btn block" id="survey-btn">Rehacer encuesta</button>
+  const proto = r.protocolId ? resolveProtocol(r.protocolId) : null;
+  const status = { ok: 'Sin alertas de salud', doctor: 'Habla con tu médico antes de empezar.', stop: 'No se recomienda ayunar sin tu médico.' }[r.status];
+  return `<h2 class="section-title">Mi plan</h2>
+    <div class="card" id="my-plan">
+      ${proto ? `<div class="stat-line"><b>${esc(proto.name)}</b><span class="muted small">${esc(plainProtocol(proto))}</span></div>` : ''}
+      <p class="small muted" style="margin:8px 2px 0">${esc(EXPERIENCE[p.experience].label)} · IMC ${r.bmi?.toFixed(1) ?? '—'} (peso inicial)</p>
+      ${r.status === 'ok' ? `<p class="small muted" style="margin:4px 2px 0">${esc(status)}</p>` : `<div class="sv-status ${r.status}" style="margin:12px 0 0"><b>${esc(status)}</b>${reasonsList(r.reasons)}</div>`}
+      ${
+        proto
+          ? `<details class="fold" style="margin-top:10px"><summary>Cómo avanzar</summary><ol class="sv-plan">${r.plan.map((s) => `<li><b>${esc(s.when)}:</b> ${esc(s.text)}</li>`).join('')}</ol>
+        <div class="src">Fuente: informe general §5, progresión basada en la práctica de los ensayos (fuentes sin comprobar una por una).</div></details>`
+          : ''
+      }
+      <button class="btn block" id="survey-btn">Rehacer mi plan</button>
     </div>`;
 }
 
@@ -863,8 +1041,18 @@ function bind() {
   $('#end-btn')?.addEventListener('click', endSheet);
   $('#edit-start')?.addEventListener('click', editStartSheet);
   const pc = $('#phase-card');
-  pc?.addEventListener('click', () => (location.hash = 'phases'));
-  pc?.addEventListener('keydown', (e) => e.key === 'Enter' && (location.hash = 'phases'));
+  const toPhase = () => {
+    openPhase = pc.dataset.phase;
+    go('guide');
+  };
+  pc?.addEventListener('click', toPhase);
+  pc?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    toPhase();
+  });
+  $('#health-note')?.addEventListener('click', () => go('me'));
+  $('#history-btn')?.addEventListener('click', historySheet);
   $('#add-past')?.addEventListener('click', () => fastSheet(null));
   app.querySelectorAll('[data-edit-fast]').forEach((b) =>
     b.addEventListener('click', () => fastSheet(state.fasts.find((f) => f.id === b.dataset.editFast))),
@@ -872,7 +1060,7 @@ function bind() {
   $('#weight-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     try {
-      commit(store.addWeight(state, $('#weight-input').value));
+      commit(store.addWeight(state, String($('#weight-input').value).replace(',', '.')));
       toast('Peso guardado.');
     } catch (err) {
       toast(err.message);
@@ -901,7 +1089,7 @@ function bind() {
         commit({ ...state, game: { ...state.game, minigames: recordAsedio(state.game.minigames, stars) } });
         openSheet(`<div class="celebrate"><div class="medal">${held ? '🏰' : '🌫️'}</div><h2 class="epic">${held ? '¡El campamento resistió!' : 'La niebla pasó esta vez'}</h2>
           <div class="big-num">${held ? '★'.repeat(stars) : `Oleada ${wave}`}</div>
-          <p class="muted">${held ? 'Los restos de la batalla adornan tu Árbol.' : 'No pierdes nada. Mañana puedes volver a defender.'}</p>
+          <p class="muted">${held ? 'Los restos de la batalla adornan tu Árbol.' : 'Mañana puedes volver a defender.'}</p>
           <div class="actions"><button class="cta start" data-close>Listo</button></div></div>`);
         if (held && !reduceMotion) launchConfetti(document.getElementById('confetti'), 120);
       },
@@ -949,9 +1137,14 @@ function bind() {
   });
   app.querySelectorAll('[data-habit]').forEach((b) =>
     b.addEventListener('click', () => {
-      const y = window.scrollY;
-      commit({ ...state, game: toggleHabit(state.game, b.dataset.habit) });
-      window.scrollTo({ top: y });
+      // Update in place: re-rendering the whole Reino would rebuild its canvases on every tap.
+      commit({ ...state, game: toggleHabit(state.game, b.dataset.habit) }, { rerender: false });
+      const on = !b.classList.contains('on');
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+      const n = app.querySelectorAll('.habit.on').length;
+      const bonus = $('#habit-bonus');
+      if (bonus) bonus.innerHTML = realm.habitBonusText(Math.round(Math.min(HABIT_BONUS_MAX, n * HABIT_BONUS_EACH) * 100));
     }),
   );
   $('#export-btn')?.addEventListener('click', () => {
@@ -961,23 +1154,42 @@ function bind() {
   $('#import-input')?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = '';
+    let next;
     try {
-      const next = store.importJson(await file.text());
-      commit({ ...next, profile: next.profile ?? state.profile, settings: { ...next.settings, safetyAcceptedAt: next.settings.safetyAcceptedAt ?? state.settings.safetyAcceptedAt } });
-      toast('Copia importada.');
+      next = store.importJson(await file.text());
     } catch (err) {
-      toast(err.message || 'No se pudo importar.');
+      return toast(err.message || 'No se pudo importar.');
     }
+    const apply = () => {
+      const merged = { ...next, profile: next.profile ?? state.profile, settings: { ...next.settings, safetyAcceptedAt: next.settings.safetyAcceptedAt ?? state.settings.safetyAcceptedAt } };
+      commit(merged.profile ? store.ensureGame(merged) : merged);
+      toast('Copia importada.');
+    };
+    if (!state.fasts.length && !state.active && !state.weights.length) return apply();
+    openSheet(
+      `<h2>¿Reemplazar tus datos?</h2><p>La copia sustituye lo que hay en este dispositivo: ${state.fasts.length} ${state.fasts.length === 1 ? 'ayuno' : 'ayunos'}${state.active ? ', tu ayuno en curso' : ''}, tu peso y tu progreso en el Reino.</p>
+      <div class="actions"><button class="btn" data-close>Cancelar</button><button class="btn danger" id="im-go">Reemplazar</button></div>`,
+      {
+        onMount(sheet, close) {
+          sheet.querySelector('#im-go').addEventListener('click', async () => {
+            await close();
+            apply();
+          });
+        },
+      },
+    );
   });
   $('#reset-btn')?.addEventListener('click', () =>
     openSheet(
-      `<h2>¿Borrar todo?</h2><p>Se borrarán tu historial, tu peso y el ayuno en curso de este dispositivo. Exporta una copia antes si la quieres conservar.</p>
-      <div class="actions"><button class="btn danger" id="rs-go">Borrar todo</button><button class="btn" data-close>Cancelar</button></div>`,
+      `<h2>¿Borrar todo?</h2><p>Se borrarán tu historial, tu peso, tu ayuno en curso y tu progreso en el Reino. Tu plan se conserva. Exporta una copia antes si la quieres guardar.</p>
+      <div class="actions"><button class="btn" data-close>Cancelar</button><button class="btn danger" id="rs-go">Borrar todo</button></div>`,
       {
         onMount(sheet, close) {
           sheet.querySelector('#rs-go').addEventListener('click', async () => {
             await close();
-            commit({ ...store.emptyState(), profile: state.profile, settings: { ...store.emptyState().settings, safetyAcceptedAt: state.settings.safetyAcceptedAt } });
+            const blank = { ...store.emptyState(), profile: state.profile, settings: { ...store.emptyState().settings, protocolId: state.settings.protocolId, safetyAcceptedAt: state.settings.safetyAcceptedAt } };
+            commit(blank.profile ? store.ensureGame(blank) : blank);
             toast('Datos borrados.');
           });
         },
@@ -992,14 +1204,10 @@ function bind() {
 }
 
 // ---------- boot ----------
-document.querySelectorAll('.tab').forEach((b) =>
-  b.addEventListener('click', () => {
-    if (location.hash !== `#${b.dataset.tab}`) location.hash = b.dataset.tab;
-  }),
-);
+document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
 window.addEventListener('hashchange', render);
 motion.installPressFeedback(document);
-window.addEventListener('resize', () => motion.moveTabPill(document.querySelector('.tabbar')));
+window.addEventListener('resize', () => motion.moveTabPill(tabbar));
 window.addEventListener('storage', (e) => {
   if (e.key === store.STORAGE_KEY) {
     state = store.load(localStorage);

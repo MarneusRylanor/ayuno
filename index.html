@@ -27,7 +27,7 @@
     <div class="grain"></div>
   </div>
 
-  <main id="app" class="app" aria-live="polite">
+  <main id="app" class="app">
     <div class="splash" aria-label="Cargando Fastheim">
       <img class="splash-helm" src="img/rank/yelmo-256.jpg" width="140" height="140" alt="">
       <div class="splash-name">Fastheim</div>
@@ -43,10 +43,6 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9l3 2V6l3 2V4h4v4l3-2v5l3-2v12z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></svg>
       <span>Reino</span>
     </button>
-    <button class="tab" data-tab="phases" aria-label="Etapas">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18c3-8 13-8 16 0"/><circle cx="6" cy="14" r="1.6"/><circle cx="12" cy="9.5" r="1.6"/><circle cx="18" cy="14" r="1.6"/></svg>
-      <span>Etapas</span>
-    </button>
     <button class="tab" data-tab="progress" aria-label="Progreso">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>
       <span>Progreso</span>
@@ -55,9 +51,14 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
       <span>Guía</span>
     </button>
+    <button class="tab" data-tab="me" aria-label="Perfil">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c1.2-4 4.1-6 7.5-6s6.3 2 7.5 6"/></svg>
+      <span>Perfil</span>
+    </button>
   </nav>
 
   <div id="sheet-root"></div>
+  <div id="live" class="sr-only" role="status"></div>
   <canvas id="confetti" aria-hidden="true"></canvas>
 
   <script type="module" src="js/main.js"></script>

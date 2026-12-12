@@ -3,7 +3,7 @@
 
 export const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export const TAB_ORDER = ['timer', 'realm', 'phases', 'progress', 'guide'];
+export const TAB_ORDER = ['timer', 'realm', 'progress', 'guide', 'me'];
 
 // Swap the screen. dir: 1 = forward (to the right tab), -1 = back, 0 = same screen re-render.
 // Uses the View Transitions API when available; falls back to a CSS entrance.

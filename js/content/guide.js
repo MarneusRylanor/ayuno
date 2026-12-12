@@ -1,5 +1,6 @@
 // "¿Rompe mi ayuno?" Source: Fasting/que-rompe-el-ayuno.md ("Resumen para la app").
-// Labels copied as written.
+// Labels copied as written. Products with calories are classified by composition: only the
+// high-fat shake was measured, so the rest carry SIN ESTUDIO DIRECTO (never raise a label).
 
 export const BREAKS = [
   {
@@ -28,11 +29,11 @@ export const BREAKS = [
     items: [
       { name: 'Cualquier alimento', label: 'MEDIDO' },
       { name: 'Leche, crema o bebida vegetal en el café', label: 'SIN ESTUDIO DIRECTO', note: 'Aporta calorías; nadie ha medido el efecto de cantidades pequeñas.' },
-      { name: 'Café con mantequilla o aceite MCT', label: 'MEDIDO', note: 'Un batido alto en grasa baja las cetonas y sube la insulina.' },
+      { name: 'Café con mantequilla o aceite MCT', label: 'SIN ESTUDIO DIRECTO', note: 'Medido con un batido alto en grasa: baja las cetonas y sube la insulina.' },
       { name: 'Caldo de huesos', label: 'SIN ESTUDIO DIRECTO' },
       { name: 'Proteína, BCAA o colágeno', label: 'SIN ESTUDIO DIRECTO' },
-      { name: 'Jugos, refrescos con azúcar o bebidas deportivas', label: 'MEDIDO' },
-      { name: 'Alcohol', label: 'MEDIDO' },
+      { name: 'Jugos, refrescos con azúcar o bebidas deportivas', label: 'SIN ESTUDIO DIRECTO' },
+      { name: 'Alcohol', label: 'SIN ESTUDIO DIRECTO' },
     ],
   },
 ];

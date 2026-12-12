@@ -1,5 +1,6 @@
 import { cleanProfile } from './survey.js';
 import { normalizeGame, newGame, rankFromProtocol } from './game.js';
+import { resolveProtocol, MIN_CUSTOM_HOURS, MAX_CUSTOM_HOURS } from './protocols.js';
 
 // Local-only persistence. Schema is versioned so a native iOS app can import the same JSON export.
 //
@@ -35,9 +36,19 @@ export function newId() {
 }
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isTarget = (v) => isNum(v) && v >= MIN_CUSTOM_HOURS && v <= MAX_CUSTOM_HOURS;
+
+// A protocol id the app can resolve; anything else (e.g. "custom-500" from a bad import) falls back.
+function validProtocolId(id) {
+  try {
+    return typeof id === 'string' && !!resolveProtocol(id);
+  } catch {
+    return false;
+  }
+}
 
 function cleanFast(f) {
-  if (!f || !isNum(f.start) || !isNum(f.end) || f.end < f.start || !isNum(f.targetHours)) return null;
+  if (!f || !isNum(f.start) || !isNum(f.end) || f.end < f.start || !isTarget(f.targetHours)) return null;
   return {
     id: typeof f.id === 'string' ? f.id : newId(),
     start: f.start,
@@ -59,12 +70,12 @@ export function normalize(raw) {
   if (!raw || typeof raw !== 'object') return base;
   const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
   base.settings = {
-    protocolId: typeof s.protocolId === 'string' ? s.protocolId : base.settings.protocolId,
+    protocolId: validProtocolId(s.protocolId) ? s.protocolId : base.settings.protocolId,
     safetyAcceptedAt: isNum(s.safetyAcceptedAt) ? s.safetyAcceptedAt : null,
     medicalAckAt: isNum(s.medicalAckAt) ? s.medicalAckAt : null,
   };
   const a = raw.active;
-  if (a && isNum(a.start) && isNum(a.targetHours)) {
+  if (a && isNum(a.start) && isTarget(a.targetHours)) {
     base.active = {
       start: a.start,
       targetHours: a.targetHours,
@@ -102,7 +113,12 @@ export function exportJson(state) {
 }
 
 export function importJson(text) {
-  const parsed = JSON.parse(text);
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = null;
+  }
   if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.fasts)) {
     throw new Error('El archivo no es una copia válida de la app.');
   }
@@ -118,6 +134,7 @@ export function startFast(state, { start, targetHours, protocolId }) {
 
 export function editActiveStart(state, start, nowMs = Date.now()) {
   if (!state.active) throw new Error('No hay ayuno en curso.');
+  if (!isNum(start)) throw new Error('Elige una fecha y hora.');
   if (start > nowMs) throw new Error('El inicio no puede estar en el futuro.');
   return { ...state, active: { ...state.active, start } };
 }

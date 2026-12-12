@@ -1,9 +1,8 @@
-// Full-screen step-by-step survey. Pure UI; logic lives in core/survey.js.
-import { SEX, GOALS, EXPERIENCE, HEALTH_FLAGS, LIMITS, bmi, evaluate } from '../core/survey.js';
-import { resolveProtocol } from '../core/protocols.js';
+// Entry flow: four short steps. Pure UI; logic lives in core/survey.js.
+// about → experience → health filter → result (safety signals, shown once here; always available in Guía).
+import { SEX, EXPERIENCE, HEALTH_FLAGS, LIMITS, evaluate } from '../core/survey.js';
+import { resolveProtocol, eatingWindowHours } from '../core/protocols.js';
 import * as safety from '../content/safety.js';
-import { CLASSES, resourceFor, heroWord } from '../core/game.js';
-import { hydrateRive, pruneRive } from './rive.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -11,84 +10,84 @@ const choice = (name, value, label, checked, sub = '') =>
   `<label class="opt"><input type="radio" name="${name}" value="${esc(value)}" ${checked ? 'checked' : ''}>
     <span class="opt-body"><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="opt-mark"></span></label>`;
 
+const inRange = (v, [min, max]) => Number.isFinite(v) && v >= min && v <= max;
+const num = (el, sel) => Number(String(el.querySelector(sel).value).replace(',', '.'));
+
+// "12 h sin comer, 12 h para comer": says what a protocol means without jargon.
+export function plainProtocol(proto) {
+  const eat = eatingWindowHours(proto.fastHours);
+  return eat ? `${proto.fastHours} h sin comer, ${eat} h para comer` : `${proto.fastHours} h sin comer`;
+}
+
+// Reasons behind a 'doctor' / 'stop' result. Daily medication carries the instruction from the safety list.
+export function reasonsList(reasons) {
+  return `<ul>${reasons
+    .map((x) => `<li>${esc(x.text)}${x.text === 'Otro medicamento de uso diario' ? '. Revísalo con tu médico y no lo suspendas por tu cuenta.' : ''}</li>`)
+    .join('')}</ul>`;
+}
+
 const STEPS = [
   {
-    id: 'intro',
-    render: () => `
-      <div class="sv-hero sv-logo rive-slot" data-rive="logo" data-size="160"><img src="img/logo/logo-256.jpg" width="160" height="160" alt="Fastheim"></div>
-      <h1>Hagamos tu plan</h1>
-      <p class="muted">Siete pasos rápidos para sugerirte cómo empezar y avisarte si conviene hablar antes con tu médico.</p>
-      <p class="muted small">${esc(safety.DISCLAIMER)} Tus respuestas se quedan solo en este dispositivo.</p>`,
-  },
-  {
-    id: 'basics',
+    id: 'about',
     title: 'Sobre ti',
     render: (p) => `
-      <label class="field" for="sv-age">Edad</label>
-      <div class="unit-input"><input class="input" id="sv-age" type="number" inputmode="numeric" min="${LIMITS.age[0]}" max="${LIMITS.age[1]}" value="${p.age ?? ''}" placeholder="30"><span>años</span></div>
-      <label class="field">Sexo</label>
-      <div class="opts">${Object.entries(SEX).map(([k, v]) => choice('sex', k, v, p.sex === k)).join('')}</div>`,
-    read: (el) => ({ age: Number(el.querySelector('#sv-age').value), sex: el.querySelector('input[name=sex]:checked')?.value }),
-    valid: (p) => (p.age >= LIMITS.age[0] && p.age <= LIMITS.age[1] ? (p.sex ? null : 'Elige una opción de sexo.') : 'Escribe tu edad.'),
-  },
-  {
-    id: 'body',
-    title: 'Tu cuerpo',
-    render: (p) => `
-      <label class="field" for="sv-h">Estatura</label>
-      <div class="unit-input"><input class="input" id="sv-h" type="number" inputmode="numeric" min="${LIMITS.heightCm[0]}" max="${LIMITS.heightCm[1]}" value="${p.heightCm ?? ''}" placeholder="175"><span>cm</span></div>
-      <label class="field" for="sv-w">Peso</label>
-      <div class="unit-input"><input class="input" id="sv-w" type="number" inputmode="decimal" step="0.1" min="${LIMITS.weightKg[0]}" max="${LIMITS.weightKg[1]}" value="${p.weightKg ?? ''}" placeholder="80"><span>kg</span></div>
-      <div class="bmi-live" id="sv-bmi"></div>`,
-    mount(el) {
-      const upd = () => {
-        const v = bmi(el.querySelector('#sv-h').value, el.querySelector('#sv-w').value);
-        el.querySelector('#sv-bmi').innerHTML = v && v > 5 && v < 120 ? `IMC <b>${v.toFixed(1)}</b>` : '';
-      };
-      el.addEventListener('input', upd);
-      upd();
-    },
-    read: (el) => ({ heightCm: Number(el.querySelector('#sv-h').value), weightKg: Number(el.querySelector('#sv-w').value) }),
+      <div class="sv-pair">
+        <div><label class="field" for="sv-age">Edad</label>
+          <div class="unit-input"><input class="input" id="sv-age" type="number" inputmode="numeric" min="${LIMITS.age[0]}" max="${LIMITS.age[1]}" value="${p.age ?? ''}" autocomplete="off"><span>años</span></div></div>
+        <fieldset class="sv-group"><legend class="field">Sexo</legend>
+          <div class="opts row">${Object.entries(SEX).map(([k, v]) => choice('sex', k, v, p.sex === k)).join('')}</div></fieldset>
+      </div>
+      <div class="sv-pair">
+        <div><label class="field" for="sv-h">Estatura</label>
+          <div class="unit-input"><input class="input" id="sv-h" type="number" inputmode="numeric" min="${LIMITS.heightCm[0]}" max="${LIMITS.heightCm[1]}" value="${p.heightCm ?? ''}" autocomplete="off"><span>cm</span></div></div>
+        <div><label class="field" for="sv-w">Peso</label>
+          <div class="unit-input"><input class="input" id="sv-w" type="text" inputmode="decimal" value="${p.weightKg ?? ''}" autocomplete="off"><span>kg</span></div></div>
+      </div>
+      <p class="muted small sv-note">Tus respuestas no salen de este dispositivo.</p>`,
+    read: (el) => ({
+      age: num(el, '#sv-age'),
+      sex: el.querySelector('input[name=sex]:checked')?.value,
+      heightCm: num(el, '#sv-h'),
+      weightKg: num(el, '#sv-w'),
+    }),
+    // Returns [message, selector of the field to fix] or null.
     valid: (p) =>
-      p.heightCm >= LIMITS.heightCm[0] && p.heightCm <= LIMITS.heightCm[1]
-        ? p.weightKg >= LIMITS.weightKg[0] && p.weightKg <= LIMITS.weightKg[1]
-          ? null
-          : 'Escribe tu peso en kilogramos.'
-        : 'Escribe tu estatura en centímetros.',
-  },
-  {
-    id: 'goal',
-    title: '¿Qué buscas?',
-    render: (p) => `<div class="opts">${Object.entries(GOALS).map(([k, v]) => choice('goal', k, v, p.goal === k)).join('')}</div>`,
-    read: (el) => ({ goal: el.querySelector('input[name=goal]:checked')?.value }),
-    valid: (p) => (p.goal ? null : 'Elige un objetivo.'),
+      !inRange(p.age, LIMITS.age)
+        ? [`Escribe tu edad (entre ${LIMITS.age[0]} y ${LIMITS.age[1]}).`, '#sv-age']
+        : !p.sex
+          ? ['Elige una opción de sexo.', 'input[name=sex]']
+          : !inRange(p.heightCm, LIMITS.heightCm)
+            ? ['Escribe tu estatura en centímetros.', '#sv-h']
+            : !inRange(p.weightKg, LIMITS.weightKg)
+              ? ['Escribe tu peso en kilogramos.', '#sv-w']
+              : null,
   },
   {
     id: 'exp',
-    title: 'Tu experiencia',
+    title: '¿Has ayunado antes?',
+    autoNext: true,
     render: (p) =>
-      `<div class="opts">${Object.entries(EXPERIENCE)
-        .map(([k, v]) => choice('exp', k, v.label, p.experience === k, `Empezarías con ${resolveProtocol(v.protocolId).name}`))
+      `<div class="opts" role="radiogroup" aria-labelledby="sv-title">${Object.entries(EXPERIENCE)
+        .map(([k, v]) => choice('exp', k, v.label, p.experience === k, `Empiezas con ${plainProtocol(resolveProtocol(v.protocolId))}`))
         .join('')}</div>`,
     read: (el) => ({ experience: el.querySelector('input[name=exp]:checked')?.value }),
-    valid: (p) => (p.experience ? null : 'Elige una opción.'),
+    valid: (p) => (p.experience ? null : ['Elige una opción.', 'input[name=exp]']),
   },
   {
     id: 'health',
     title: '¿Te aplica alguna de estas?',
     render: (p) => {
       const list = HEALTH_FLAGS.filter((f) => !f.femaleOnly || p.sex === 'female');
-      return `<p class="muted small" style="margin-top:0">Marca todas las que apliquen.</p>
-        <div class="opts">
+      return `<div class="opts" role="group" aria-labelledby="sv-title">
           <label class="opt"><input type="checkbox" name="none" ${p.flags && !p.flags.length && p.healthAnswered ? 'checked' : ''}>
             <span class="opt-body"><b>Ninguna</b></span><span class="opt-mark sq"></span></label>
           ${list
-          .map(
-            (f) => `<label class="opt"><input type="checkbox" name="flag" value="${f.id}" ${(p.flags ?? []).includes(f.id) ? 'checked' : ''}>
+            .map(
+              (f) => `<label class="opt"><input type="checkbox" name="flag" value="${f.id}" ${(p.flags ?? []).includes(f.id) ? 'checked' : ''}>
               <span class="opt-body"><b>${esc(f.text)}</b></span><span class="opt-mark sq"></span></label>`,
-          )
-          .join('')}
-</div>`;
+            )
+            .join('')}
+        </div>`;
     },
     mount(el) {
       el.addEventListener('change', (e) => {
@@ -100,107 +99,99 @@ const STEPS = [
       flags: [...el.querySelectorAll('input[name=flag]:checked')].map((i) => i.value),
       healthAnswered: el.querySelector('input[name=none]').checked || !!el.querySelector('input[name=flag]:checked'),
     }),
-    valid: (p) => (p.healthAnswered ? null : 'Marca al menos una opción, o «Ninguna».'),
-  },
-  {
-    id: 'hero',
-    title: 'Elige tu clase',
-    render: (p) => `<p class="muted small" style="margin-top:0">En las Tierras de la Vela, cada hora de ayuno da poder a tu ${heroWord(p.sex === 'female' ? 'female' : 'male')}. Ninguna gana más por pasar de 16 h; cambia cómo ganan. Podrás cambiarla cada semana.</p>
-      <div class="opts">${Object.values(CLASSES)
-        .map((c) => choice('hero', c.id, `${c.icon}  ${c.names[p.sex === 'female' ? 'female' : 'male']}`, (p.heroClass ?? 'brasas') === c.id, `${c.blurb} ${c.resource}: ${resourceFor(c.id, 12)} con 12 h.${c.recommended ? ' Recomendada al empezar.' : ''}`))
-        .join('')}</div>`,
-    read: (el) => ({ heroClass: el.querySelector('input[name=hero]:checked')?.value }),
-    valid: (p) => (p.heroClass ? null : 'Elige una clase.'),
+    valid: (p) => (p.healthAnswered ? null : ['Marca al menos una opción, o «Ninguna».', 'input[name=none]']),
   },
   {
     id: 'result',
+    title: (p) => {
+      const r = evaluate(p);
+      return r.status === 'stop' ? 'Antes, habla con tu médico' : `Empieza con ${resolveProtocol(r.protocolId).fastHours} h de ayuno`;
+    },
     render: (p) => {
-      const r = evaluate(p.sex === 'female' ? p : { ...p, flags: (p.flags ?? []).filter((f) => f !== 'pregnant') });
+      const r = evaluate(p);
       const proto = r.protocolId ? resolveProtocol(r.protocolId) : null;
       const statusCard = {
-        ok: `<div class="sv-status ok"><b>Puedes empezar con calma.</b><span>Ninguna de tus respuestas pide supervisión médica.</span></div>`,
-        doctor: `<div class="sv-status doctor"><b>Habla con tu médico antes de empezar.</b><span>Por:</span><ul>${r.reasons.map((x) => `<li>${esc(x.text)}</li>`).join('')}</ul></div>`,
-        stop: `<div class="sv-status stop"><b>No se recomienda ayunar sin tu médico.</b><span>Por:</span><ul>${r.reasons.map((x) => `<li>${esc(x.text)}</li>`).join('')}</ul><span>Puedes usar la app para informarte y registrar, siempre con tu médico.</span></div>`,
+        ok: '',
+        doctor: `<div class="sv-status doctor"><b>Habla con tu médico antes de empezar.</b>${reasonsList(r.reasons)}</div>`,
+        stop: `<div class="sv-status stop"><b>No se recomienda ayunar sin tu médico.</b>${reasonsList(r.reasons)}</div>`,
       }[r.status];
       return `
-        <h1>Tu punto de partida</h1>
-        <div class="sv-metrics">
-          <div class="stat"><div class="n">${r.bmi?.toFixed(1) ?? '—'}</div><div class="l">IMC</div></div>
-          <div class="stat"><div class="n">${proto ? esc(proto.name) : '—'}</div><div class="l">Sugerido para empezar</div></div>
-        </div>
+        ${proto ? `<p class="sv-lead">${esc(plainProtocol(proto))}. Dormir cuenta.</p>` : ''}
         ${statusCard}
-        ${
-          proto
-            ? `<div class="card"><h2>Cómo avanzar</h2><ol class="sv-plan">${r.plan.map((s) => `<li><b>${esc(s.when)}:</b> ${esc(s.text)}</li>`).join('')}</ol>
-              <div class="src">Fuente: informe general §5, progresión basada en la práctica de los ensayos (fuentes sin comprobar una por una).</div></div>`
-            : ''
-        }
         <div class="card alert"><h2>Detente ya si notas</h2><ul class="list">${safety.STOP_NOW.map((s) => `<li>${esc(s)}</li>`).join('')}</ul><p class="action">${esc(safety.STOP_NOW_ACTION)}</p></div>
-        <label class="check"><input type="checkbox" id="sv-ack"> Entiendo que la app informa y no sustituye a mi médico.</label>`;
-    },
-    mount(el, setNextEnabled) {
-      const cb = el.querySelector('#sv-ack');
-      setNextEnabled(false);
-      cb.addEventListener('change', () => setNextEnabled(cb.checked));
+        <p class="muted small sv-note">${esc(safety.DISCLAIMER)}</p>`;
     },
   },
 ];
 
+export const SURVEY_STEPS = STEPS.length;
+
 export function runSurvey({ initial = {}, dismissable = false, onDone }) {
   let profile = { ...initial, healthAnswered: initial.flags ? true : false };
   let i = 0;
+  let busy = false;
   const root = document.createElement('div');
   root.className = 'survey';
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-labelledby', 'sv-title');
   document.body.appendChild(root);
   document.body.classList.add('no-scroll');
+  // Keep keyboard and screen-reader focus inside the survey.
+  const behind = [document.getElementById('app'), document.querySelector('.tabbar')].filter(Boolean);
+  behind.forEach((el) => (el.inert = true));
 
   const close = () => {
     root.classList.add('closing');
     document.body.classList.remove('no-scroll');
+    behind.forEach((el) => (el.inert = false));
     setTimeout(() => root.remove(), 280);
   };
+
+  // Pregnancy only applies to the female path; drop it if sex changed.
+  const tidy = (p) => (p.sex === 'female' ? p : { ...p, flags: (p.flags ?? []).filter((f) => f !== 'pregnant') });
 
   function show(dir = 1) {
     const step = STEPS[i];
     const last = i === STEPS.length - 1;
-    const pct = (i / (STEPS.length - 1)) * 100;
+    busy = false;
+    profile = tidy(profile);
+    const title = typeof step.title === 'function' ? step.title(profile) : step.title;
     root.innerHTML = `
       <div class="sv-top">
-        ${i > 0 ? '<button class="icon-btn" id="sv-back" aria-label="Atrás">‹</button>' : '<span></span>'}
-        <div class="sv-progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
-        ${dismissable ? '<button class="icon-btn" id="sv-close" aria-label="Cerrar">✕</button>' : '<span></span>'}
+        ${i > 0 ? '<button type="button" class="icon-btn" id="sv-back" aria-label="Atrás">‹</button>' : '<span></span>'}
+        <div class="sv-progress" role="img" aria-label="Paso ${i + 1} de ${STEPS.length}"><span style="width:${((i + 1) / STEPS.length) * 100}%"></span></div>
+        ${dismissable ? '<button type="button" class="icon-btn" id="sv-close" aria-label="Cerrar">✕</button>' : '<span></span>'}
       </div>
-      <div class="sv-step" style="--dir:${dir}">
-        ${step.title ? `<h1>${esc(step.title)}</h1>` : ''}
-        ${step.render(profile)}
-        <p class="sv-error" id="sv-error" role="alert"></p>
-      </div>
-      <div class="sv-bottom"><button class="cta start" id="sv-next">${i === 0 ? 'Empezar' : last ? 'Guardar mi plan' : 'Continuar'}</button></div>`;
+      <form class="sv-form" novalidate>
+        <div class="sv-step" style="--dir:${dir}">
+          <h1 id="sv-title" tabindex="-1">${esc(title)}</h1>
+          ${step.render(profile)}
+          <p class="sv-error" id="sv-error" role="alert"></p>
+        </div>
+        <div class="sv-bottom"><button type="submit" class="cta start" id="sv-next">${last ? 'Entiendo. Guardar' : 'Continuar'}</button></div>
+      </form>`;
     const body = root.querySelector('.sv-step');
-    const next = root.querySelector('#sv-next');
-    step.mount?.(body, (on) => (next.disabled = !on));
-    pruneRive();
-    hydrateRive(root);
-    root.querySelector('#sv-back')?.addEventListener('click', () => {
-      if (step.read) profile = { ...profile, ...step.read(body) };
-      i -= 1;
-      show(-1);
-    });
-    root.querySelector('#sv-close')?.addEventListener('click', close);
-    next.addEventListener('click', () => {
+    step.mount?.(body);
+
+    const advance = () => {
+      if (busy) return;
       if (step.read) {
         profile = { ...profile, ...step.read(body) };
         const err = step.valid?.(profile);
         if (err) {
-          root.querySelector('#sv-error').textContent = err;
+          const [msg, sel] = err;
+          root.querySelector('#sv-error').textContent = msg;
+          const field = body.querySelector(sel);
+          field?.setAttribute('aria-describedby', 'sv-error');
+          if (field?.matches('.input')) field.setAttribute('aria-invalid', 'true');
+          field?.focus();
           return;
         }
       }
+      busy = true;
       if (last) {
-        // Pregnancy flag only applies to the female path; drop it if sex changed.
-        if (profile.sex !== 'female') profile.flags = profile.flags.filter((f) => f !== 'pregnant');
+        profile = tidy(profile);
         const result = evaluate(profile);
         const clean = { ...profile };
         delete clean.healthAnswered;
@@ -210,9 +201,27 @@ export function runSurvey({ initial = {}, dismissable = false, onDone }) {
       }
       i += 1;
       show(1);
+    };
+
+    root.querySelector('.sv-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      advance();
     });
+    body.addEventListener('input', (e) => {
+      e.target.removeAttribute?.('aria-invalid');
+      root.querySelector('#sv-error').textContent = '';
+    });
+    // One tap is enough on single-choice steps.
+    if (step.autoNext) body.addEventListener('change', () => setTimeout(advance, 220));
+    root.querySelector('#sv-back')?.addEventListener('click', () => {
+      if (step.read) profile = { ...profile, ...step.read(body) };
+      i -= 1;
+      show(-1);
+    });
+    root.querySelector('#sv-close')?.addEventListener('click', close);
     root.scrollTop = 0;
-    body.querySelector('input:not([type=radio]):not([type=checkbox])')?.focus({ preventScroll: true });
+    // Focus the heading (not a field): screen readers announce the step and the keyboard does not cover the form.
+    root.querySelector('#sv-title').focus({ preventScroll: true });
   }
   show();
   return close;

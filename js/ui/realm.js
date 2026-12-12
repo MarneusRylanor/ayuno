@@ -2,8 +2,8 @@
 import * as G from '../core/game.js';
 import * as safety from '../content/safety.js';
 import { HOUR } from '../core/time.js';
-import { LUZ, FORJA, ASEDIO, RUNE_NAMES, playsLeft } from '../core/minigames.js';
-import { guardianSheet, orderBanner } from './guardian.js';
+import { LUZ, FORJA, ASEDIO, RUNE_NAMES, playsLeft, canPlayLuz, canPlayForja, canPlayAsedio } from '../core/minigames.js';
+import { guardianSheet } from './guardian.js';
 import { currentStreak } from '../core/stats.js';
 import { vitality } from '../core/tree-life.js';
 import { WEAKNESSES } from '../core/seasons.js';
@@ -53,17 +53,24 @@ export function viewRealm(state, d, now = Date.now()) {
   const treeIdx = Math.max(0, G.TREE_STAGES.findIndex((t) => t.name === tree.name));
   const sap = treeVitality(state, todayHabits.length, d.weekStreak, now);
 
-  return `
-  <section class="view realm">
-    <header class="topbar"><div><h1 class="epic">Reino</h1><div class="sub">${esc(w.season ? `${w.season.name} · semana ${w.season.week}` : act.name)}${w.loop ? ' · Guardia del Reino' : ''}</div></div>
-      <span class="chip" title="Semanas con 4 ayunos o más">🛡️ ${d.weekStreak} ${d.weekStreak === 1 ? 'semana' : 'semanas'}</span></header>
+  const mg = state.game.minigames;
+  const closed = d.history.filter((h) => !h.current || h.won);
+  const lock = (can) => (can.ok ? '<span class="gc-go" aria-hidden="true">▶</span>' : '<span class="gc-go off" aria-hidden="true">🔒</span>');
+  const luzCan = canPlayLuz(mg, fasting, now);
+  const asedioCan = canPlayAsedio(mg, now);
+  const forjaCan = canPlayForja(fasting);
 
+  const header = `
+    <header class="topbar"><div><h1 class="epic" tabindex="-1">Reino</h1><div class="sub">${esc(w.season ? `${w.season.name} · semana ${w.season.week}` : act.name)}${w.loop ? ' · Guardia del Reino' : ''}</div></div>
+      ${d.weekStreak ? `<span class="chip" role="img" aria-label="${d.weekStreak} ${d.weekStreak === 1 ? 'semana cumplida' : 'semanas cumplidas'}"><span aria-hidden="true">🛡️ ${d.weekStreak} ${d.weekStreak === 1 ? 'semana' : 'semanas'}</span></span>` : ''}</header>`;
+
+  const hero = `
     <div class="card hero-card">
       <div class="hero-row">
         <div class="hero-avatar rive-slot" data-rive="${esc(String(d.classId).split('+')[0])}">${cls.icon}</div>
         <div class="hero-main">
           <div class="hero-class epic">${esc(cls.name)}</div>
-          <div class="muted small">${esc(rank.name)} · meta ${rank.goal} h · ${esc(cls.resource)}</div>
+          <div class="muted small">${esc(rank.name)} · meta ${rank.goal} h</div>
           <div class="xp"><span style="width:${(d.level.into / d.level.needed) * 100}%"></span></div>
           <div class="muted small">Nivel ${d.level.level} · ${d.level.into}/${d.level.needed} XP</div>
         </div>
@@ -72,17 +79,18 @@ export function viewRealm(state, d, now = Date.now()) {
       <div class="row" style="margin-top:12px">
         <button class="btn" id="class-btn" style="flex:1">Clase</button>
         <button class="btn" id="rank-btn" style="flex:1">Rango</button>
-        <button class="btn" id="share-btn" aria-label="Compartir">📤</button>
+        <button class="btn" id="share-btn" aria-label="Compartir"><span aria-hidden="true">📤</span></button>
       </div>
     </div>
 
     ${
       d.rankOffer
-        ? `<button class="card rank-offer" id="rank-offer"><div class="ro-i rank-helm rive-slot" data-rive="yelmo" data-size="48"><img src="img/rank/yelmo-128.jpg" width="48" height="48" alt=""></div><div><b>Listo para ${esc(d.rankOffer.name)}</b><div class="small muted">Meta de ${d.rankOffer.goal} h. Antes, un chequeo rápido.</div></div></button>`
+        ? `<button class="card rank-offer" id="rank-offer"><div class="ro-i rank-helm rive-slot" data-rive="yelmo" data-size="48"><img src="img/rank/yelmo-128.jpg" width="48" height="48" alt=""></div><div><b>Listo para ${esc(d.rankOffer.name)}</b><div class="small muted">Meta de ${d.rankOffer.goal} h.</div></div></button>`
         : ''
-    }
+    }`;
 
-    <div class="section-title">Jefe de la semana</div>
+  const boss = `
+    <h2 class="section-title">Jefe de la semana</h2>
     <div class="card boss-card ${w.won ? 'won' : ''}">
       ${returned && !w.won ? '<div class="boss-tag">Regresó de la niebla</div>' : ''}
       ${w.season?.final ? `<div class="boss-tag final">${w.boss.grand ? 'Jefe final' : 'Jefe de temporada'}</div>` : ''}
@@ -94,83 +102,94 @@ export function viewRealm(state, d, now = Date.now()) {
       <p class="small boss-status">${
         w.won
           ? `¡Vencido! Restos: <b>${esc(w.loot.restos)}</b> · ${esc(w.loot.item)}`
-          : `Faltan ~${left} ${left === 1 ? 'ayuno' : 'ayunos'} de ${rank.goal} h. ${w.season ? 'El domingo se retira y llega el siguiente; no pierdes nada.' : 'Se retira el domingo; no pierdes nada.'}`
+          : `Cada ayuno lo golpea. Faltan ~${left} ${left === 1 ? 'ayuno' : 'ayunos'} de ${rank.goal} h. Se retira el domingo.`
       }</p>
       ${returned && !w.won && !w.hits.length ? '<button class="btn block" id="skip-boss">Pasar al siguiente jefe</button>' : ''}
-    </div>
+    </div>`;
 
-    <div class="section-title">Minijuegos</div>
-    <button class="card game-card" id="luz-btn">
-      <div class="gc-art">✨</div>
-      <div class="gc-main"><b class="epic">${esc(LUZ.name)}</b>
-        <div class="small muted">${fasting ? `${playsLeft(state.game.minigames)} de ${LUZ.perDay} partidas hoy · 60 s` : 'Se juega durante el ayuno'}</div>
-        <div class="small muted">Récord ${state.game.minigames.luz.best} · 🍃 ${state.game.minigames.luz.leaves} hojas</div></div>
-      <span class="gc-go">▶</span>
-    </button>
-    <button class="card game-card asedio-card" id="asedio-btn">
-      <div class="gc-art">🏰</div>
-      <div class="gc-main"><b class="epic">${esc(ASEDIO.name)}</b>
-        <div class="small muted">${[0, 6].includes(new Date(now).getDay()) ? 'Hoy hay asedio · 1 partida' : 'Sábado y domingo'}</div>
-        <div class="small muted">Defensas ganadas: ${state.game.minigames.asedio.wins} · mejor ${'★'.repeat(state.game.minigames.asedio.bestStars) || '—'}</div></div>
-      <span class="gc-go">▶</span>
-    </button>
-    <button class="card game-card forja-card" id="forja-btn">
-      <div class="gc-art">ᚱ</div>
-      <div class="gc-main"><b class="epic">${esc(FORJA.name)}</b>
-        <div class="small muted">${fasting ? 'Se enciende en tu ventana de comida' : 'Junta runas iguales · ventana de comida'}</div>
-        <div class="small muted">Mejor runa: ${esc(RUNE_NAMES[state.game.minigames.forja.bestTier - 1] ?? '—')}</div></div>
-      <span class="gc-go">▶</span>
-    </button>
-    <p class="small muted" style="margin:-4px 4px 0">Los minijuegos dan récords y adornos; el daño al jefe sale solo de tus horas y hábitos.</p>
-
-    <div class="section-title">Hábitos de hoy</div>
+  const habits = `
+    <h2 class="section-title">Hábitos de hoy</h2>
     <div class="card">
-      <p class="small muted" style="margin:0 0 10px">Tus buenos hábitos entrenan a tu ${G.heroWord()}. ${habitBonus ? `<b style="color:var(--mint)">+${habitBonus} % de daño</b> en tu próximo golpe.` : 'Hasta +15 % de daño.'}</p>
+      <p class="small muted" style="margin:0 0 10px" id="habit-bonus" aria-live="polite">${habitBonusText(habitBonus)}</p>
       <div class="habits">${G.HABITS.map(
-        (h) => `<button class="habit ${todayHabits.includes(h.id) ? 'on' : ''}" data-habit="${h.id}" aria-pressed="${todayHabits.includes(h.id)}"><span>${h.icon}</span>${esc(h.name)}<small>${esc(h.attr)}</small></button>`,
+        (h) => `<button class="habit ${todayHabits.includes(h.id) ? 'on' : ''}" data-habit="${h.id}" aria-pressed="${todayHabits.includes(h.id)}"><span aria-hidden="true">${h.icon}</span>${esc(h.name)}<small>${esc(h.attr)}</small></button>`,
       ).join('')}</div>
       <div class="attrs">${Object.entries(d.attributes).map(([k, v]) => `<div><b>${v}</b><span>${esc(k)}</span></div>`).join('')}</div>
-    </div>
+    </div>`;
 
-    <div class="section-title">El Árbol de la Vela</div>
+  const games = `
+    <h2 class="section-title">Minijuegos</h2>
+    <button class="card game-card ${luzCan.ok ? '' : 'locked'}" id="luz-btn">
+      <div class="gc-art" aria-hidden="true">✨</div>
+      <div class="gc-main"><b class="epic">${esc(LUZ.name)}</b>
+        <div class="small muted">${fasting ? `${playsLeft(mg)} de ${LUZ.perDay} partidas hoy · 60 s` : 'Durante el ayuno'}</div>
+        ${mg.luz.best ? `<div class="small muted">Récord ${mg.luz.best} · 🍃 ${mg.luz.leaves} hojas</div>` : ''}</div>
+      ${lock(luzCan)}
+    </button>
+    <button class="card game-card asedio-card ${asedioCan.ok ? '' : 'locked'}" id="asedio-btn">
+      <div class="gc-art" aria-hidden="true">🏰</div>
+      <div class="gc-main"><b class="epic">${esc(ASEDIO.name)}</b>
+        <div class="small muted">${[0, 6].includes(new Date(now).getDay()) ? 'Hoy hay asedio · 1 partida' : 'Sábado y domingo'}</div>
+        ${mg.asedio.wins ? `<div class="small muted">Defensas ganadas: ${mg.asedio.wins} · mejor ${'★'.repeat(mg.asedio.bestStars) || '—'}</div>` : ''}</div>
+      ${lock(asedioCan)}
+    </button>
+    <button class="card game-card forja-card ${forjaCan.ok ? '' : 'locked'}" id="forja-btn">
+      <div class="gc-art" aria-hidden="true">ᚱ</div>
+      <div class="gc-main"><b class="epic">${esc(FORJA.name)}</b>
+        <div class="small muted">En tu ventana de comida</div>
+        ${mg.forja.bestTier ? `<div class="small muted">Mejor runa: ${esc(RUNE_NAMES[mg.forja.bestTier - 1] ?? '—')}</div>` : ''}</div>
+      ${lock(forjaCan)}
+    </button>`;
+
+  const treeCard = `
+    <h2 class="section-title">El Árbol de la Vela</h2>
     <div class="card tree-card">
-      ${orderBanner()}
       <div class="tree-stage" id="tree-life" data-stage="${treeIdx}" data-vitality="${sap}" role="img" aria-label="${esc(tree.name)}, savia ${Math.round(sap * 100)} %">
         <div class="tree-art rive-slot" data-rive="arbol" data-size="240" data-rive-etapa="${treeIdx}"><img src="${G.treeImage(tree)}" width="240" height="240" alt="" decoding="async"></div>
       </div>
       <p class="tree-flow small" aria-live="polite"></p>
       <div class="epic tree-name">${esc(tree.name)}</div>
       <div class="small muted">${esc(treeProgress)}</div>
-      <div class="sap" title="La savia sube con tu constancia: racha de días, horas y hábitos de hoy"><span style="width:${Math.round(sap * 100)}%"></span></div>
-      <div class="small muted">Savia ${Math.round(sap * 100)} % · crece con tu constancia</div>
-      ${
-        d.loot.length
-          ? `<div class="loot">${d.loot.slice(-6).reverse().map((l) => `<span class="chip">${esc(l.item)}</span>`).join('')}</div>`
-          : '<p class="small muted">Vence jefes para alimentar el Árbol con sus restos.</p>'
-      }
+      <div class="sap"><span style="width:${Math.round(sap * 100)}%"></span></div>
+      <div class="small muted">Savia ${Math.round(sap * 100)} %</div>
+      ${d.loot.length ? `<div class="loot">${lootChips(d.loot)}</div>` : ''}
       ${
         d.blessingPending
           ? '<p class="small" style="color:var(--mint)">Bendición del Árbol activa: +5 % en tu próximo ayuno.</p>'
-          : fasting
-            ? '<p class="small muted">Vuelve a descansar aquí en tu ventana de comida.</p>'
-            : d.canRest
-              ? '<button class="btn block" id="rest-btn">🕯️ Descansar en el Árbol</button>'
-              : '<p class="small muted">Ya descansaste aquí 2 veces esta semana.</p>'
+          : !fasting && d.canRest
+            ? '<button class="btn block" id="rest-btn">🕯️ Descansar en el Árbol</button>'
+            : ''
       }
-    </div>
+    </div>`;
 
-    <div class="section-title">Crónica</div>
-    <div class="card">${d.history
+  const chronicle = closed.length
+    ? `
+    <details class="fold card"><summary>Jefes anteriores (${closed.length})</summary>${closed
       .slice()
       .reverse()
       .slice(0, 8)
       .map(
-        (h) => `<div class="hist"><span class="ok ${h.won ? 'y' : 'n'}">${h.boss.icon}</span>
-          <div class="main"><b>${esc(h.boss.name)}</b><div class="when">Semana del ${esc(dayFmt.format(new Date(h.weekStart)))} · ${h.current && !h.won ? 'En curso' : h.won ? 'Vencido' : 'Se retiró a la niebla'}</div></div></div>`,
+        (h) => `<div class="hist"><span class="ok ${h.won ? 'y' : 'n'}" aria-hidden="true">${h.boss.icon}</span>
+          <div class="main"><b>${esc(h.boss.name)}</b><div class="when">Semana del ${esc(dayFmt.format(new Date(h.weekStart)))} · ${h.won ? 'Vencido' : 'Se retiró a la niebla'}</div></div></div>`,
       )
-      .join('')}</div>
-    <p class="footer-note">El juego cuenta hasta 16 h por ayuno. Los ayunos de 48 h o más quedan fuera del juego. Detenerte o comer nunca te quita nada.</p>
+      .join('')}</details>`
+    : '';
+
+  // Order by daily use: who you are, friends, this week's boss, today's habits, then the rest.
+  return `
+  <section class="view realm">${header}${hero}<!--social-->${boss}${habits}${games}${treeCard}${chronicle}
   </section>`;
+}
+
+export function habitBonusText(pct) {
+  return pct ? `<b style="color:var(--mint)">+${pct} % de daño</b> en tu próximo ayuno.` : `Hasta +${Math.round(G.HABIT_BONUS_MAX * 100)} % de daño.`;
+}
+
+// Latest loot, repeated items grouped as «×2».
+function lootChips(loot) {
+  const count = new Map();
+  for (const l of loot.slice(-6).reverse()) count.set(l.item, (count.get(l.item) ?? 0) + 1);
+  return [...count].map(([item, n]) => `<span class="chip">${esc(item)}${n > 1 ? ` ×${n}` : ''}</span>`).join('');
 }
 
 // How alive the Tree looks (0.15–1): day streak, week streak, today's hours and habits.
@@ -196,15 +215,14 @@ export function classSheet(ctx) {
   const mix = G.canMix(game, now);
   const card = (spec) => {
     const c = G.classInfo(spec);
-    const r16 = G.resourceFor(spec, 16);
-    const r12 = G.resourceFor(spec, 12);
+    const goal = G.rankInfo(G.currentRank(game)).goal;
     return `<button class="class-opt ${current === c.id ? 'sel' : ''}" data-class="${c.id}" ${can && current !== c.id ? '' : 'disabled'}>
-      <span class="ci">${c.icon}</span><span class="cb"><b class="epic">${esc(c.name)}</b>${c.recommended ? ' <span class="tag MEDIDO">Al empezar</span>' : ''}
-      <small>${esc(c.blurb)}</small><small class="muted">${esc(c.resource)}: ${fmt(r12)} con 12 h · ${fmt(r16)} con 16 h</small></span></button>`;
+      <span class="ci">${c.icon}</span><span class="cb"><b class="epic">${esc(c.name)}</b>${c.recommended ? ' <span class="tag">Al empezar</span>' : ''}
+      <small>${esc(c.blurb)}</small><small class="muted">${esc(c.resource)}: ${fmt(G.resourceFor(spec, goal))} con tu meta de ${goal} h</small></span></button>`;
   };
   openSheet(
     `<h2 class="epic">Elige tu clase</h2>
-    <p class="muted small">${can ? 'Puedes cambiar una vez por semana. No pierdes nivel, Poder ni Árbol.' : 'Ya cambiaste esta semana. Podrás cambiar el lunes.'}</p>
+    <p class="muted small">${can ? 'Un cambio por semana.' : 'Ya cambiaste esta semana. Podrás cambiar el lunes.'}</p>
     <div class="class-list">${Object.keys(G.CLASSES).map(card).join('')}</div>
     <h2 class="epic" style="font-size:19px;margin-top:20px">Clases dobles</h2>
     <p class="muted small">${mix ? 'La mejor curva de cada tramo de dos clases, con un 10 % menos.' : `Se desbloquean al llegar a ${G.rankName('escudero')}.`}</p>
@@ -236,10 +254,10 @@ export function rankSheet(ctx) {
   openSheet(
     `<div class="rank-helm rank-helm-lg rive-slot" data-rive="yelmo" data-size="120"><img src="img/rank/yelmo-256.jpg" width="120" height="120" alt="Yelmo del Guardián"></div>
     <h2 class="epic">Rango</h2>
-    <p class="muted small">Subir requiere un chequeo y nunca es automático. Bajar es libre: quedarte o bajar también es victoria.</p>
+    <p class="muted small">Subir pide un chequeo. Bajar es libre.</p>
     <div class="class-list">${G.RANKS.map(
       (r, i) => `<button class="class-opt ${r.id === current ? 'sel' : ''}" data-rank="${r.id}" ${i < idx ? '' : 'disabled'}>
-        <span class="ci">${['🕯️', '🗡️', '👑'][i]}</span><span class="cb"><b class="epic">${esc(r.name)}</b><small>Meta de ${r.goal} h · Poder ×${r.factor}</small></span></button>`,
+        <span class="ci">${['🕯️', '🗡️', '👑'][i]}</span><span class="cb"><b class="epic">${esc(r.name)}</b><small>Meta de ${r.goal} h</small></span></button>`,
     ).join('')}</div>
     <div class="actions"><button class="btn" data-close>Cerrar</button></div>`,
     {
@@ -261,7 +279,7 @@ export function readyCheckSheet(ctx, offer) {
   const { openSheet, commit, toast } = ctx;
   openSheet(
     `<h2 class="epic">¿Listo para ${esc(offer.name)}?</h2>
-    <p class="muted small">Marca solo lo que sea cierto. Si algo no se cumple, quedarte en tu rango también es victoria.</p>
+    <p class="muted small">Marca solo lo que sea cierto.</p>
     ${G.READY_CHECK.map((t, i) => `<label class="check"><input type="checkbox" data-rc="${i}"> ${esc(t)}</label>`).join('')}
     <div class="src">Fuente: informe general §6, criterios para escalar.</div>
     <div class="actions"><button class="cta start" id="rc-go">Subir a ${esc(offer.name)}</button><button class="btn" id="rc-stay">Me quedo en mi rango</button></div>`,
@@ -291,10 +309,10 @@ export function readyCheckSheet(ctx, offer) {
 export function stopSheet(ctx, onEnd) {
   const li = (arr) => arr.map((s) => `<li>${esc(s)}</li>`).join('');
   ctx.openSheet(
-    `<h2>Detente</h2>
+    `<h2>¿Te sientes mal?</h2>
     <div class="card alert"><h2>Detente ya si notas</h2><ul class="list">${li(safety.STOP_NOW)}</ul><p class="action">${esc(safety.STOP_NOW_ACTION)}</p></div>
     <div class="card alert"><h2>Urgencias</h2><ul class="list">${li(safety.EMERGENCY)}</ul><p class="action">${esc(safety.EMERGENCY_ACTION)}</p></div>
-    <p class="muted">Retirada a tiempo. El Fuego del Campamento te espera. Las horas hechas cuentan igual.</p>
+    <p class="muted">Las horas hechas cuentan igual.</p>
     <div class="actions"><button class="cta start" id="stop-end">Terminar el ayuno ahora</button><button class="btn" data-close>Estoy bien, seguir</button></div>`,
     {
       onMount(sheet, close) {
@@ -317,7 +335,7 @@ export function liveStrip(state, d, now = Date.now()) {
   const hours = (now - a.start) / HOUR;
   const cls = G.classInfo(d.classId);
   if (hours >= G.EXCLUDED_FROM_HOURS) {
-    return `<div class="live-strip out"><span>⚕️</span><div>Este ayuno ya está fuera del juego. ${esc(safety.MEDICAL_WARNING)}</div></div>`;
+    return '<div class="live-strip out"><span aria-hidden="true">⚕️</span><div>Este ayuno ya está fuera del juego.</div></div>';
   }
   const res = G.resourceFor(d.classId, hours);
   const guard = hours >= G.CAP_HOURS;
@@ -325,7 +343,7 @@ export function liveStrip(state, d, now = Date.now()) {
   return `<div class="live-strip">
     <span class="ls-icon">${cls.icon}</span>
     <div class="ls-main"><b id="ls-res">+${fmt(res)} ${esc(cls.resource)}</b>
-      <div class="small muted" id="ls-sub">${guard ? 'Guardia completa. Desde aquí el juego ya no suma.' : `Contra ${esc(w.boss.name.split(',')[0])}: ${fmt(w.hp)} de vida`}</div></div>
+      <div class="small muted" id="ls-sub">${guard ? 'Guardia completa. Desde aquí el juego ya no suma.' : w.won ? 'Jefe vencido. Este ayuno suma Poder.' : `Contra ${esc(w.boss.name.split(',')[0])}: le quedan ${fmt(w.hp)}`}</div></div>
     <span class="ls-boss">${w.won ? '🏆' : w.boss.icon}</span>
   </div>`;
 }
@@ -345,14 +363,15 @@ export function bossFelledBy(after, fastId) {
 }
 
 // Battle result block for the end-of-fast celebration.
-export function battleResult(before, after, fastId) {
+export function battleResult(before, after, fastId, hours = 0) {
   const s = after.scores.get(fastId);
   if (!s) {
-    return `<div class="card" style="text-align:left"><h2>Fuera del juego</h2><p style="margin:0">Los ayunos de 48 h o más no cuentan en el juego. ${esc(safety.MEDICAL_WARNING)}</p></div>`;
+    // Not scored: either a 48 h+ fast (excluded by design) or one that ended before the character existed.
+    return hours >= G.EXCLUDED_FROM_HOURS ? '<div class="card" style="text-align:left"><h2>Fuera del juego</h2><p style="margin:0">Los ayunos de 48 h o más no cuentan en el juego.</p></div>' : '';
   }
   const hit = after.history.flatMap((h) => h.hits.map((x) => ({ ...x, week: h }))).find((x) => x.fastId === fastId);
   if (!hit) {
-    return `<div class="card battle"><div class="small muted">+${fmt(s.resource)} · +${s.xp} XP · +${fmt(s.power)} Poder</div><p class="small muted" style="margin:6px 0 0">El jefe de esa semana ya estaba vencido. Lo ganado suma a tu Poder.</p></div>`;
+    return `<div class="card battle"><div class="small muted">+${s.xp} XP · +${fmt(s.power)} Poder · jefe ya vencido</div></div>`;
   }
   const from = hit.hpAfter + hit.damage;
   const won = hit.hpAfter <= 0;

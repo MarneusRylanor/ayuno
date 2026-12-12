@@ -51,11 +51,12 @@ export function bmi(heightCm, weightKg) {
 export function validateProfile(p) {
   const errors = {};
   const inRange = (v, [min, max]) => Number.isFinite(Number(v)) && Number(v) >= min && Number(v) <= max;
-  if (!inRange(p.age, LIMITS.age)) errors.age = 'Edad no válida.';
+  if (!inRange(p.age, LIMITS.age)) errors.age = `Edad entre ${LIMITS.age[0]} y ${LIMITS.age[1]}.`;
   if (!SEX[p.sex]) errors.sex = 'Elige una opción.';
   if (!inRange(p.heightCm, LIMITS.heightCm)) errors.heightCm = 'Estatura en centímetros, entre 100 y 250.';
   if (!inRange(p.weightKg, LIMITS.weightKg)) errors.weightKg = 'Peso en kilogramos, entre 25 y 400.';
-  if (!GOALS[p.goal]) errors.goal = 'Elige un objetivo.';
+  // The goal is optional: the entry flow no longer asks for it.
+  if (p.goal != null && !GOALS[p.goal]) errors.goal = 'Elige un objetivo.';
   if (!EXPERIENCE[p.experience]) errors.experience = 'Elige una opción.';
   return errors;
 }
@@ -102,7 +103,7 @@ export function cleanProfile(raw) {
     sex: raw.sex,
     heightCm: Number(raw.heightCm),
     weightKg: Number(raw.weightKg),
-    goal: raw.goal,
+    goal: GOALS[raw.goal] ? raw.goal : null,
     experience: raw.experience,
     flags: Array.isArray(raw.flags) ? raw.flags.filter((f) => HEALTH_FLAGS.some((h) => h.id === f)) : [],
     heroClass: typeof raw.heroClass === 'string' ? raw.heroClass : null,

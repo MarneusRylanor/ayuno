@@ -88,7 +88,7 @@ const treeIndex = (defeated) => Math.max(0, G.TREE_STAGES.indexOf(G.TREE_STAGES.
 export function entryCard() {
   return `<button class="card social-entry" id="social-btn">
     <div class="ro-i">🕯️</div>
-    <div><b>El Gran Consejo</b><div class="small muted">Amigos, gremios y crónicas. Se comparte tu historia, nunca tu peso ni tus horas.</div></div>
+    <div><b>El Gran Consejo</b><div class="small muted">Amigos, gremios y crónicas.</div></div>
   </button>`;
 }
 
