@@ -500,21 +500,22 @@ body.no-scroll { overflow: hidden; }
 /* ---------- La Orden de la Vela (El Consejo) ---------- */
 .guardian { text-align: center; padding: 6px 4px 2px; position: relative; }
 .g-portrait { display: inline-block; animation: gRise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.g-portrait .k-glow { transform-origin: 50px 52px; animation: gGlow 3.2s ease-in-out infinite; }
-.g-portrait .k-eyes { animation: gEyes 1.4s 0.7s ease-out forwards; }
+.g-portrait { position: relative; isolation: isolate; }
+.g-portrait .g-seal { position: absolute; right: -26px; bottom: -4px; margin: 0; }
+.g-portrait::before { content: ''; position: absolute; inset: -14%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 181, 71, 0.4), rgba(255, 181, 71, 0) 68%); animation: gGlow 3.2s ease-in-out infinite; z-index: -1; }
+.g-portrait .knight, .order-banner .knight { -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+.g-portrait .knight { display: block; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55)); }
 .g-title { font-size: 21px; letter-spacing: 0.04em; margin-top: 4px; animation: fadeIn 0.6s 0.4s both; }
 .g-seat { font-size: 12px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--amber, #FFB547); opacity: 0.85; animation: fadeIn 0.6s 0.55s both; }
 .g-line { margin: 14px auto 6px; max-width: 30ch; font-size: 17px; line-height: 1.45; font-style: italic; color: #F5F7FF; animation: gLine 1s 0.75s both; }
 .g-seal { display: inline-block; margin-top: 4px; animation: gSeal 0.55s 1.5s cubic-bezier(0.3, 1.6, 0.5, 1) both; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5)); }
 @keyframes gRise { from { opacity: 0; transform: translateY(24px) scale(0.92); filter: brightness(0.3); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes gGlow { 50% { transform: scale(1.12); opacity: 0.7; } }
-@keyframes gEyes { to { opacity: 0.95; } }
 @keyframes gLine { from { opacity: 0; letter-spacing: 0.08em; filter: blur(3px); } to { opacity: 1; letter-spacing: normal; filter: none; } }
 @keyframes gSeal { from { opacity: 0; transform: scale(2.4) rotate(-25deg); } to { opacity: 1; transform: rotate(-8deg); } }
 .order-banner { display: flex; gap: 12px; align-items: center; text-align: left; margin: 4px 0 12px; padding: 10px 12px; border-radius: 16px; background: rgba(255, 181, 71, 0.06); border: 1px solid rgba(255, 181, 71, 0.18); }
-.order-banner .knight { flex: none; }
+.order-banner .knight { flex: none; border-radius: 12px; }
 .g-motto { color: var(--amber, #FFB547); font-style: italic; margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) {
-  .g-portrait, .g-title, .g-seat, .g-line, .g-seal, .g-portrait .k-glow { animation: none; }
-  .g-portrait .k-eyes { opacity: 0.95; animation: none; }
+  .g-portrait, .g-title, .g-seat, .g-line, .g-seal, .g-portrait::before { animation: none; }
 }
