@@ -1,3 +1,5 @@
+import { cleanProfile } from './survey.js';
+
 // Local-only persistence. Schema is versioned so a native iOS app can import the same JSON export.
 //
 // State shape (version 1):
@@ -6,7 +8,8 @@
 //   settings: { protocolId, safetyAcceptedAt, medicalAckAt, theme },
 //   active: null | { start, targetHours, protocolId },
 //   fasts: [{ id, start, end, targetHours, protocolId, note }],
-//   weights: [{ id, at, kg }]
+//   weights: [{ id, at, kg }],
+//   profile: null | { age, sex, heightCm, weightKg, goal, experience, flags, heroClass, completedAt }
 // }
 // All times are epoch milliseconds.
 
@@ -20,6 +23,7 @@ export function emptyState() {
     active: null,
     fasts: [],
     weights: [],
+    profile: null,
   };
 }
 
@@ -72,6 +76,7 @@ export function normalize(raw) {
     .map(cleanWeight)
     .filter(Boolean)
     .sort((x, y) => x.at - y.at);
+  base.profile = cleanProfile(raw.profile);
   return base;
 }
 
@@ -146,4 +151,16 @@ export function addWeight(state, kg, at = Date.now()) {
 
 export function deleteWeight(state, id) {
   return { ...state, weights: state.weights.filter((w) => w.id !== id) };
+}
+
+export function saveProfile(state, profile, { protocolId, now = Date.now() } = {}) {
+  const clean = cleanProfile({ ...profile, completedAt: now });
+  if (!clean) throw new Error('Perfil incompleto.');
+  let next = {
+    ...state,
+    profile: clean,
+    settings: { ...state.settings, safetyAcceptedAt: now, ...(protocolId ? { protocolId } : {}) },
+  };
+  if (!next.weights.length) next = addWeight(next, clean.weightKg, now);
+  return next;
 }

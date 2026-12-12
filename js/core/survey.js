@@ -1,0 +1,112 @@
+// Initial survey: profile, BMI, health filter and suggested starting protocol.
+//
+// Sources:
+// - Health filter lists: Fasting/informe-general-ayuno-intermitente.md §15 (via content/safety.js).
+// - Starting progression (12:12 → 14:10 → 16:8): same file, §5 "Progresión sugerida" [B],
+//   "basada en práctica de los ensayos". Lowest-authority file: shown as a suggestion, never as a prescription.
+// The app informs; it does not diagnose or prescribe.
+
+export const SEX = { male: 'Hombre', female: 'Mujer', other: 'Prefiero no decir' };
+
+export const GOALS = {
+  lose: 'Perder peso',
+  maintain: 'Mantener mi peso',
+  habit: 'Crear un hábito y ordenar horarios',
+};
+
+export const EXPERIENCE = {
+  none: { label: 'Nunca he ayunado', protocolId: '12-12' },
+  some: { label: 'Lo he probado algunas veces', protocolId: '14-10' },
+  regular: { label: 'Ayuno con regularidad (14 h o más)', protocolId: '16-8' },
+};
+
+// Health filter. `level: 'stop'` = no recomendado; `level: 'doctor'` = solo con supervisión médica.
+export const HEALTH_FLAGS = [
+  { id: 'pregnant', level: 'stop', text: 'Embarazo o lactancia', femaleOnly: true },
+  { id: 'ed', level: 'stop', text: 'Antecedentes de trastorno de la conducta alimentaria' },
+  { id: 'frail', level: 'stop', text: 'Adulto mayor frágil o con sarcopenia' },
+  { id: 'dm1', level: 'doctor', text: 'Diabetes tipo 1' },
+  { id: 'dm2meds', level: 'doctor', text: 'Diabetes tipo 2 con insulina, sulfonilureas o inhibidores SGLT2' },
+  { id: 'kidneyLiver', level: 'doctor', text: 'Enfermedad renal o hepática avanzada' },
+  { id: 'gout', level: 'doctor', text: 'Gota activa' },
+  { id: 'gallstones', level: 'doctor', text: 'Cálculos biliares con síntomas' },
+  { id: 'heart', level: 'doctor', text: 'Enfermedad cardiaca o arritmias' },
+  { id: 'cancer', level: 'doctor', text: 'Cáncer activo' },
+  { id: 'immuno', level: 'doctor', text: 'Inmunosupresión' },
+  { id: 'epilepsy', level: 'doctor', text: 'Epilepsia' },
+  { id: 'lithium', level: 'doctor', text: 'Tratamiento con litio' },
+  { id: 'chronicMeds', level: 'doctor', text: 'Otro medicamento de uso diario' },
+  { id: 'riskyJob', level: 'doctor', text: 'Trabajo de riesgo (conducir, alturas, maquinaria)' },
+];
+
+export const LIMITS = { age: [10, 110], heightCm: [100, 250], weightKg: [25, 400] };
+
+export function bmi(heightCm, weightKg) {
+  const h = Number(heightCm) / 100;
+  const w = Number(weightKg);
+  if (!(h > 0) || !(w > 0)) return null;
+  return Math.round((w / (h * h)) * 10) / 10;
+}
+
+export function validateProfile(p) {
+  const errors = {};
+  const inRange = (v, [min, max]) => Number.isFinite(Number(v)) && Number(v) >= min && Number(v) <= max;
+  if (!inRange(p.age, LIMITS.age)) errors.age = 'Edad no válida.';
+  if (!SEX[p.sex]) errors.sex = 'Elige una opción.';
+  if (!inRange(p.heightCm, LIMITS.heightCm)) errors.heightCm = 'Estatura en centímetros, entre 100 y 250.';
+  if (!inRange(p.weightKg, LIMITS.weightKg)) errors.weightKg = 'Peso en kilogramos, entre 25 y 400.';
+  if (!GOALS[p.goal]) errors.goal = 'Elige un objetivo.';
+  if (!EXPERIENCE[p.experience]) errors.experience = 'Elige una opción.';
+  return errors;
+}
+
+// Returns the evaluation shown at the end of the survey.
+// status: 'ok' | 'doctor' (talk to a doctor first) | 'stop' (not recommended without a doctor).
+export function evaluate(p) {
+  const flags = HEALTH_FLAGS.filter((f) => (p.flags ?? []).includes(f.id));
+  const value = bmi(p.heightCm, p.weightKg);
+  const reasons = [];
+  if (Number(p.age) < 18) reasons.push({ level: 'stop', text: 'Menores de 18 años' });
+  if (value !== null && value < 18.5) reasons.push({ level: 'stop', text: 'Bajo peso (IMC menor de 18.5)' });
+  for (const f of flags) reasons.push({ level: f.level, text: f.text });
+
+  const status = reasons.some((r) => r.level === 'stop') ? 'stop' : reasons.length ? 'doctor' : 'ok';
+  const base = EXPERIENCE[p.experience]?.protocolId ?? '12-12';
+  // With any medical flag, start at the gentlest step.
+  const protocolId = status === 'ok' ? base : '12-12';
+
+  return {
+    bmi: value,
+    status,
+    reasons,
+    protocolId: status === 'stop' ? null : protocolId,
+    plan: planFor(protocolId),
+  };
+}
+
+// Suggested progression from the general report §5.
+export function planFor(protocolId) {
+  const steps = [
+    { id: '12-12', when: 'Semana 1', text: '12:12, sin calorías líquidas ni picoteo nocturno.' },
+    { id: '14-10', when: 'Semanas 2 y 3', text: '14:10.' },
+    { id: '16-8', when: 'Semana 4 en adelante', text: '16:8 si te sientes bien; quedarte en 14:10 también es válido.' },
+  ];
+  const start = Math.max(0, steps.findIndex((s) => s.id === protocolId));
+  return steps.slice(start);
+}
+
+export function cleanProfile(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const p = {
+    age: Number(raw.age),
+    sex: raw.sex,
+    heightCm: Number(raw.heightCm),
+    weightKg: Number(raw.weightKg),
+    goal: raw.goal,
+    experience: raw.experience,
+    flags: Array.isArray(raw.flags) ? raw.flags.filter((f) => HEALTH_FLAGS.some((h) => h.id === f)) : [],
+    heroClass: typeof raw.heroClass === 'string' ? raw.heroClass : null,
+    completedAt: Number.isFinite(raw.completedAt) ? raw.completedAt : null,
+  };
+  return Object.keys(validateProfile(p)).length ? null : p;
+}

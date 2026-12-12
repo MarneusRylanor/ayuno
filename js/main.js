@@ -6,6 +6,8 @@ import { progress, currentStreak, bestStreak, totals, lastDays, earnedBadges, fa
 import * as safety from './content/safety.js';
 import { BREAKS, BREAKS_MYTH, BREAK_FAST_TIPS, MOTIVATION } from './content/guide.js';
 import { launchConfetti } from './ui/confetti.js';
+import { runSurvey } from './ui/survey-ui.js';
+import { GOALS, EXPERIENCE, evaluate } from './core/survey.js';
 
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet-root');
@@ -385,6 +387,8 @@ function viewGuide() {
     <div class="card"><p style="margin:0 0 8px">${esc(BREAK_FAST_TIPS.daily)}</p><p style="margin:0">${esc(BREAK_FAST_TIPS.long)}</p>
       <div class="src">Fuente: informe general (fuentes sin comprobar una por una)</div></div>
 
+    ${profileCard()}
+
     <div class="section-title">Ajustes y datos</div>
     <div class="card">
       ${'Notification' in window ? `<button class="btn block" id="notif-btn" ${notifOn ? 'disabled' : ''}>${notifOn ? '🔔 Aviso de meta activado' : '🔔 Avisarme al llegar a la meta'}</button>
@@ -673,29 +677,33 @@ function weightsSheet() {
   });
 }
 
-function onboarding() {
-  const li = (arr) => arr.map((s) => `<li>${esc(s)}</li>`).join('');
-  openSheet(
-    `<h2>Antes de empezar</h2>
-    <p>${esc(safety.DISCLAIMER)}</p>
-    <div class="card"><h2>No ayunes sin médico si</h2><ul class="list">${li(safety.NOT_RECOMMENDED)}${li(safety.MEDICAL_SUPERVISION)}</ul></div>
-    <div class="card alert"><h2>Detente ya si notas</h2><ul class="list">${li(safety.STOP_NOW)}</ul><p class="action">${esc(safety.STOP_NOW_ACTION)}</p></div>
-    <p class="muted small">Esta lista está siempre en la pestaña Guía.</p>
-    <label class="check"><input type="checkbox" id="ob-ok"> Leí la lista y ninguna situación me aplica, o ya lo hablé con mi médico.</label>
-    <div class="actions"><button class="cta start" id="ob-go" disabled>Entendido</button></div>`,
-    {
-      dismissable: false,
-      onMount(sheet, close) {
-        const cb = sheet.querySelector('#ob-ok');
-        const btn = sheet.querySelector('#ob-go');
-        cb.addEventListener('change', () => (btn.disabled = !cb.checked));
-        btn.addEventListener('click', async () => {
-          await close();
-          commit({ ...state, settings: { ...state.settings, safetyAcceptedAt: Date.now() } });
-        });
-      },
+function startSurvey(dismissable) {
+  runSurvey({
+    initial: state.profile ?? {},
+    dismissable,
+    onDone(profile, result) {
+      commit(store.saveProfile(state, profile, { protocolId: state.active ? null : result.protocolId }));
+      if (result.protocolId) toast(`Plan guardado: empieza con ${resolveProtocol(result.protocolId).name}.`);
+      location.hash = 'timer';
     },
-  );
+  });
+}
+
+function profileCard() {
+  const p = state.profile;
+  if (!p) return '';
+  const r = evaluate(p);
+  const status = { ok: 'Sin alertas de salud', doctor: 'Consulta a tu médico', stop: 'No recomendado sin médico' }[r.status];
+  return `<div class="section-title">Tu perfil</div>
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><div class="n">${r.bmi?.toFixed(1) ?? '—'}</div><div class="l">IMC (con el peso de la encuesta)</div></div>
+        <div class="stat"><div class="n" style="font-size:20px">${esc(r.protocolId ? resolveProtocol(r.protocolId).name : '—')}</div><div class="l">Sugerido al inicio</div></div>
+      </div>
+      <p class="small" style="margin:12px 2px 0">${esc(GOALS[p.goal])} · ${esc(EXPERIENCE[p.experience].label)}</p>
+      <p class="small ${r.status === 'ok' ? 'muted' : ''}" style="margin:4px 2px 0;${r.status === 'ok' ? '' : 'color:var(--alert)'}">${esc(status)}</p>
+      <button class="btn block" id="survey-btn">Rehacer encuesta</button>
+    </div>`;
 }
 
 function download(name, text) {
@@ -738,6 +746,7 @@ function bind() {
     }
   });
   $('#weights-btn')?.addEventListener('click', weightsSheet);
+  $('#survey-btn')?.addEventListener('click', () => startSurvey(true));
   $('#export-btn')?.addEventListener('click', () => {
     const d = new Date();
     download(`ayuno-respaldo-${d.toISOString().slice(0, 10)}.json`, store.exportJson(state));
@@ -747,7 +756,7 @@ function bind() {
     if (!file) return;
     try {
       const next = store.importJson(await file.text());
-      commit({ ...next, settings: { ...next.settings, safetyAcceptedAt: next.settings.safetyAcceptedAt ?? state.settings.safetyAcceptedAt } });
+      commit({ ...next, profile: next.profile ?? state.profile, settings: { ...next.settings, safetyAcceptedAt: next.settings.safetyAcceptedAt ?? state.settings.safetyAcceptedAt } });
       toast('Copia importada.');
     } catch (err) {
       toast(err.message || 'No se pudo importar.');
@@ -761,7 +770,7 @@ function bind() {
         onMount(sheet, close) {
           sheet.querySelector('#rs-go').addEventListener('click', async () => {
             await close();
-            commit({ ...store.emptyState(), settings: { ...store.emptyState().settings, safetyAcceptedAt: state.settings.safetyAcceptedAt } });
+            commit({ ...store.emptyState(), profile: state.profile, settings: { ...store.emptyState().settings, safetyAcceptedAt: state.settings.safetyAcceptedAt } });
             toast('Datos borrados.');
           });
         },
@@ -796,7 +805,7 @@ if (state.active) goalNotified = Date.now() - state.active.start >= state.active
 render();
 clearInterval(tickTimer);
 tickTimer = setInterval(tick, 1000);
-if (!state.settings.safetyAcceptedAt) onboarding();
+if (!state.profile) startSurvey(false);
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
