@@ -1,6 +1,14 @@
 // en catalog. Key = Spanish source text; see docs/js/i18n/index.js.
 // Rewritten by tools/i18n/fill.mjs (order follows the source files); edit values freely.
 export default {
+  // docs/js/content/evidence.js
+  "Sección «{0}», párrafo {1}": "Section “{0}”, paragraph {1}",
+  "Sección «{0}»": "Section “{0}”",
+  " y tabla {0}": " and table {0}",
+  ", página {0}": ", page {0}",
+  "🔬 = hay un estudio detrás. Tócalo para abrir el artículo oficial.": "🔬 = there is a study behind it. Tap it to open the official article.",
+  "PROVISIONAL: leído solo en resumen. Aún no cuenta como respaldo.": "PROVISIONAL: only the abstract was read. It does not count as backing yet.",
+  "Párrafos contados en el texto completo de PubMed Central.": "Paragraphs counted in the full text on PubMed Central.",
   // docs/js/content/guide.js
   "Permitido": "Allowed",
   "Agua natural, mineral o con gas": "Still, mineral or sparkling water",
@@ -74,6 +82,19 @@ export default {
   "Respiración rápida, aliento afrutado y vómitos": "Rapid breathing, fruity breath and vomiting",
   "Busca atención médica urgente.": "Seek urgent medical care.",
   "Los ayunos de 48 horas o más solo deben hacerse con supervisión médica. Fuera de una clínica no hay datos de seguridad comparables, y pasar más de 5 días con una ingesta mínima expone al riesgo de síndrome de realimentación.": "Fasts of 48 hours or more should only be done under medical supervision. Outside a clinic there are no comparable safety data, and going more than 5 days with minimal intake carries a risk of refeeding syndrome.",
+  // docs/js/content/support.js
+  "El hambre tiene reloj propio: sube hacia las 20 h y baja hacia las 8 h, hayas comido o no. Estudio de laboratorio con 12 adultos sanos.": "Hunger has its own clock: it rises around 20 h and falls around 8 h, whether or not you have eaten. Laboratory study with 12 healthy adults.",
+  "En un programa de dieta con 189 adultos, los deslices fueron más frecuentes de 18 a 21 h, en casa y en fin de semana. Era una dieta, no un ayuno.": "In a diet programme with 189 adults, lapses were most frequent from 18 to 21 h, at home and on weekends. It was a diet, not a fast.",
+  "En ese mismo programa, a más hambre en un momento dado, más probable fue el desliz siguiente (unas 1.3 veces por cada punto de hambre).": "In that same programme, the hungrier a person was at a given moment, the more likely the next lapse (about 1.3 times per point of hunger).",
+  "En 16 adultos con obesidad que hacían ayuno modificado en días alternos, el hambre del día de ayuno fue alta la primera semana y bajó tras dos semanas.": "In 16 adults with obesity doing alternate-day modified fasting, hunger on the fast day was high in the first week and dropped after two weeks.",
+  "21 personas con meses de ventana diaria contaron que el hambre y el estar mirando el reloj cedieron entre las 3 y las 8 semanas. Les sirvió tomar agua o café solo y mantenerse ocupadas. Son testimonios.": "21 people with months of a daily eating window said hunger and clock-watching eased between 3 and 8 weeks. Drinking water or black coffee and keeping busy helped them. These are personal accounts.",
+  "Con ventana temprana (comer de 8 a 14 h), 11 adultos con sobrepeso tuvieron menos apetito a mediodía y más a la hora de acostarse. Fueron 4 días.": "With an early window (eating from 8 to 14 h), 11 adults with overweight had less appetite at midday and more at bedtime. It lasted 4 days.",
+  "Hora difícil": "Hard hour",
+  "A esta hora el hambre suele subir. Luego baja.": "Hunger tends to rise at this hour. Then it falls.",
+  "En fin de semana cuesta más.": "Weekends are harder.",
+  "Las primeras semanas son las más duras.": "The first weeks are the hardest.",
+  "Agua o café solo, y algo que te ocupe.": "Water or black coffee, and something to keep you busy.",
+  "A esta hora el hambre suele subir; luego baja. Agua y algo que te ocupe. Si te sientes mal, detente.": "Hunger tends to rise at this hour; then it falls. Water and something to keep you busy. If you feel unwell, stop.",
   // docs/js/core/cards.js
   "Fastheim": "Fastheim",
   "Una hora a la vez.": "One hour at a time.",
@@ -556,6 +577,8 @@ export default {
   "Insignias": "Badges",
   "conseguida": "earned",
   "Cerrar": "Close",
+  "Cuándo cuesta más": "When it gets hardest",
+  "Las horas y semanas difíciles": "The hard hours and weeks",
   "Detente ya si notas": "Stop now if you notice",
   "Urgencias": "Emergencies",
   "No ayunes sin médico si…": "Do not fast without a doctor if…",
@@ -568,6 +591,8 @@ export default {
   "Avisos": "Alerts",
   "🔔 Aviso de meta activado": "🔔 Goal alert on",
   "🔔 Avisarme al llegar a la meta": "🔔 Alert me when I reach the goal",
+  "🕯️ Apoyo en horas difíciles: apagado": "🕯️ Hard-hour support: off",
+  "🕯️ Apoyo en horas difíciles: encendido": "🕯️ Hard-hour support: on",
   "Avisa con la app abierta. En iPhone, instálala en la pantalla de inicio.": "Alerts work with the app open. On iPhone, install it on the home screen.",
   "Idioma": "Language",
   "Tus datos": "Your data",
@@ -858,6 +883,11 @@ export default {
   "🏆 ¡Jefe vencido! Restos: <b>{0}</b> · {1}": "🏆 Boss defeated! Remains: <b>{0}</b> · {1}",
   "📤 Compartir victoria": "📤 Share victory",
   "⭐ ¡Nivel {0}!": "⭐ Level {0}!",
+  // docs/js/ui/science.js
+  "Ver el estudio": "See the study",
+  "Ver el estudio (provisional)": "See the study (provisional)",
+  "Abrir el artículo oficial": "Open the official article",
+  "Respaldo científico": "Scientific backing",
   // docs/js/ui/share.js
   "Únete: {0}": "Join: {0}",
   "Únete a la guardia: https://{0}/": "Join the watch: https://{0}/",

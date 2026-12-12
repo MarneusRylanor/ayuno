@@ -1,6 +1,14 @@
 // pt catalog. Key = Spanish source text; see docs/js/i18n/index.js.
 // Rewritten by tools/i18n/fill.mjs (order follows the source files); edit values freely.
 export default {
+  // docs/js/content/evidence.js
+  "Sección «{0}», párrafo {1}": "Seção “{0}”, parágrafo {1}",
+  "Sección «{0}»": "Seção “{0}”",
+  " y tabla {0}": " e tabela {0}",
+  ", página {0}": ", página {0}",
+  "🔬 = hay un estudio detrás. Tócalo para abrir el artículo oficial.": "🔬 = há um estudo por trás. Toque para abrir o artigo oficial.",
+  "PROVISIONAL: leído solo en resumen. Aún no cuenta como respaldo.": "PROVISÓRIO: lido apenas o resumo. Ainda não conta como respaldo.",
+  "Párrafos contados en el texto completo de PubMed Central.": "Parágrafos contados no texto completo do PubMed Central.",
   // docs/js/content/guide.js
   "Permitido": "Permitido",
   "Agua natural, mineral o con gas": "Água natural, mineral ou com gás",
@@ -74,6 +82,19 @@ export default {
   "Respiración rápida, aliento afrutado y vómitos": "Respiração rápida, hálito frutado e vômitos",
   "Busca atención médica urgente.": "Procure atendimento médico urgente.",
   "Los ayunos de 48 horas o más solo deben hacerse con supervisión médica. Fuera de una clínica no hay datos de seguridad comparables, y pasar más de 5 días con una ingesta mínima expone al riesgo de síndrome de realimentación.": "Os jejuns de 48 horas ou mais só devem ser feitos com supervisão médica. Fora de uma clínica não há dados de segurança comparáveis, e passar mais de 5 dias com uma ingestão mínima expõe ao risco de síndrome de realimentação.",
+  // docs/js/content/support.js
+  "El hambre tiene reloj propio: sube hacia las 20 h y baja hacia las 8 h, hayas comido o no. Estudio de laboratorio con 12 adultos sanos.": "A fome tem relógio próprio: sobe por volta das 20 h e cai por volta das 8 h, tenha você comido ou não. Estudo de laboratório com 12 adultos saudáveis.",
+  "En un programa de dieta con 189 adultos, los deslices fueron más frecuentes de 18 a 21 h, en casa y en fin de semana. Era una dieta, no un ayuno.": "Em um programa de dieta com 189 adultos, os deslizes foram mais frequentes das 18 h às 21 h, em casa e no fim de semana. Era uma dieta, não um jejum.",
+  "En ese mismo programa, a más hambre en un momento dado, más probable fue el desliz siguiente (unas 1.3 veces por cada punto de hambre).": "Nesse mesmo programa, quanto mais fome em um dado momento, mais provável foi o deslize seguinte (cerca de 1,3 vez por ponto de fome).",
+  "En 16 adultos con obesidad que hacían ayuno modificado en días alternos, el hambre del día de ayuno fue alta la primera semana y bajó tras dos semanas.": "Em 16 adultos com obesidade que faziam jejum modificado em dias alternados, a fome do dia de jejum foi alta na primeira semana e caiu após duas semanas.",
+  "21 personas con meses de ventana diaria contaron que el hambre y el estar mirando el reloj cedieron entre las 3 y las 8 semanas. Les sirvió tomar agua o café solo y mantenerse ocupadas. Son testimonios.": "21 pessoas com meses de janela diária contaram que a fome e o hábito de olhar o relógio cederam entre 3 e 8 semanas. Ajudou tomar água ou café puro e manter-se ocupadas. São relatos.",
+  "Con ventana temprana (comer de 8 a 14 h), 11 adultos con sobrepeso tuvieron menos apetito a mediodía y más a la hora de acostarse. Fueron 4 días.": "Com janela cedo (comer das 8 h às 14 h), 11 adultos com sobrepeso tiveram menos apetite ao meio-dia e mais na hora de dormir. Foram 4 dias.",
+  "Hora difícil": "Hora difícil",
+  "A esta hora el hambre suele subir. Luego baja.": "A esta hora a fome costuma subir. Depois cai.",
+  "En fin de semana cuesta más.": "No fim de semana é mais difícil.",
+  "Las primeras semanas son las más duras.": "As primeiras semanas são as mais duras.",
+  "Agua o café solo, y algo que te ocupe.": "Água ou café puro, e algo que ocupe você.",
+  "A esta hora el hambre suele subir; luego baja. Agua y algo que te ocupe. Si te sientes mal, detente.": "A esta hora a fome costuma subir; depois cai. Água e algo que ocupe você. Se você se sentir mal, pare.",
   // docs/js/core/cards.js
   "Fastheim": "Fastheim",
   "Una hora a la vez.": "Uma hora de cada vez.",
@@ -556,6 +577,8 @@ export default {
   "Insignias": "Insígnias",
   "conseguida": "conquistada",
   "Cerrar": "Fechar",
+  "Cuándo cuesta más": "Quando é mais difícil",
+  "Las horas y semanas difíciles": "As horas e semanas difíceis",
   "Detente ya si notas": "Pare já se notar",
   "Urgencias": "Emergências",
   "No ayunes sin médico si…": "Não jejue sem médico se…",
@@ -568,6 +591,8 @@ export default {
   "Avisos": "Avisos",
   "🔔 Aviso de meta activado": "🔔 Aviso de meta ativado",
   "🔔 Avisarme al llegar a la meta": "🔔 Avisar-me ao chegar à meta",
+  "🕯️ Apoyo en horas difíciles: apagado": "🕯️ Apoio nas horas difíceis: desligado",
+  "🕯️ Apoyo en horas difíciles: encendido": "🕯️ Apoio nas horas difíceis: ligado",
   "Avisa con la app abierta. En iPhone, instálala en la pantalla de inicio.": "Avisa com o app aberto. No iPhone, instale-o na tela de início.",
   "Idioma": "Idioma",
   "Tus datos": "Seus dados",
@@ -858,6 +883,11 @@ export default {
   "🏆 ¡Jefe vencido! Restos: <b>{0}</b> · {1}": "🏆 Chefe vencido! Restos: <b>{0}</b> · {1}",
   "📤 Compartir victoria": "📤 Compartilhar vitória",
   "⭐ ¡Nivel {0}!": "⭐ Nível {0}!",
+  // docs/js/ui/science.js
+  "Ver el estudio": "Ver o estudo",
+  "Ver el estudio (provisional)": "Ver o estudo (provisório)",
+  "Abrir el artículo oficial": "Abrir o artigo oficial",
+  "Respaldo científico": "Respaldo científico",
   // docs/js/ui/share.js
   "Únete: {0}": "Junte-se: {0}",
   "Únete a la guardia: https://{0}/": "Junte-se à vigília: https://{0}/",

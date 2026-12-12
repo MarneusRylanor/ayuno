@@ -23,6 +23,10 @@ import { mountTreeLife } from './ui/tree-life.js';
 import { deeds as treeDeeds } from './core/tree-life.js';
 import { t, locale } from './i18n/index.js';
 import { langPicker, bindLangPicker, localizeShell } from './ui/lang-ui.js';
+import { sciMark, bindScience } from './ui/science.js';
+import { SCIENCE_HINT } from './content/evidence.js';
+import { SUPPORT_FACTS, SUPPORT_ORDER, SUPPORT_CARD, SUPPORT_NUDGE } from './content/support.js';
+import { currentMoment, dueNudge } from './core/support.js';
 
 const app = document.getElementById('app');
 const live = document.getElementById('live');
@@ -313,6 +317,7 @@ function viewTimer() {
         <button class="btn block quiet" id="past-btn">${t`Ya empecé · ajustar hora`}</button>`
     }
 
+    ${a && elapsedH < target ? supportCard(now) : ''}
     ${a ? phaseCard(phase, elapsedH, elapsedH >= target) : ''}
   </section>`;
 }
@@ -342,7 +347,7 @@ function phaseCard(phase, elapsedH, reached = false) {
     <div class="phase-head"><span class="phase-dot"></span>
       <div><div class="phase-title">${esc(phase.title)}</div><div class="phase-range">${esc(range)}</div></div>
     </div>
-    <p class="phase-fact">${tag(fact.label)}${esc(fact.text)}</p>
+    <p class="phase-fact">${tag(fact.label)}${esc(fact.text)}${sciMark(fact)}</p>
     ${next && !reached ? `<div class="phase-next" id="phase-next">${t`Siguiente: ${esc(next.title)} en ~${esc(formatHoursShort(nextIn))}`}</div>` : ''}
   </div>`;
 }
@@ -360,7 +365,7 @@ function phasesBlock() {
       <details class="fold card" ${openId === p.id ? 'open' : ''}>
         <summary><span><span class="phase-range">${esc(range)}${current?.id === p.id ? ` · <b style="color:var(--c)">${t`Estás aquí`}</b>` : ''}${p.medical ? t(' · Supervisión médica') : ''}</span><span class="fold-title">${esc(p.title)}</span></span></summary>
         ${p.medical ? `<div class="medical-banner"><span aria-hidden="true">⚕️</span><div>${esc(safety.MEDICAL_WARNING)}</div></div>` : ''}
-        <ul>${p.facts.map((f) => `<li>${tag(f.label)}${esc(f.text)}${sourceLine(f.sources)}</li>`).join('')}</ul>
+        <ul>${p.facts.map((f) => `<li>${tag(f.label)}${esc(f.text)}${sciMark(f)}${sourceLine(f.sources)}</li>`).join('')}</ul>
         <details class="myths"><summary>${t`Lo que se dice sin respaldo`}</summary>
           <ul>${p.myths.map((m) => `<li>${tag('CREENCIA')}${esc(m)}</li>`).join('')}</ul>
         </details>
@@ -372,6 +377,7 @@ function phasesBlock() {
     <p class="muted small" style="margin:0 4px 12px">${esc(PHASE_NOTE)}</p>
     <details class="fold card"><summary>${t`Qué significan las etiquetas`}</summary>
       <ul class="list" style="list-style:none;padding:0">${Object.entries(LABELS).map(([k, v]) => `<li>${tag(k)}${esc(v)}</li>`).join('')}</ul>
+      <p class="small" style="margin:8px 0 0">${esc(SCIENCE_HINT)}</p>
     </details>
     <div class="timeline">${items}</div>
     <details class="fold card"><summary>${t`Sin hora demostrada en personas`}</summary>
@@ -496,12 +502,43 @@ function historySheet() {
   });
 }
 
+// "Cuándo cuesta más": the findings behind the hard-hour card and nudges.
+function hardHoursBlock() {
+  return `
+    <h2 class="section-title" id="hard-hours">${t`Cuándo cuesta más`}</h2>
+    <details class="fold card"><summary>${t`Las horas y semanas difíciles`}</summary>
+      <ul class="list" style="list-style:none;padding:0">${SUPPORT_ORDER.map((k) => SUPPORT_FACTS[k]).map((f) => `<li>${tag(f.label)}${esc(f.text)}${sciMark(f)}</li>`).join('')}</ul>
+    </details>`;
+}
+
+// Fast description the support logic needs: when it started, its goal, and the person's first fast.
+function supportFast(a = state.active) {
+  if (!a) return null;
+  const first = state.fasts.length ? state.fasts[state.fasts.length - 1].start : null;
+  return { start: a.start, targetHours: a.targetHours, firstFastAt: first };
+}
+
+// Card shown on the timer during a hard moment (evening hunger peak). Off with the Perfil switch.
+function supportCard(now = Date.now()) {
+  if (!state.active || state.settings.supportOff) return '';
+  const m = currentMoment(supportFast(), now);
+  if (!m) return '';
+  const extra = [m.weekend ? SUPPORT_CARD.weekend : '', m.early ? SUPPORT_CARD.early : ''].filter(Boolean).join(' ');
+  return `
+  <div class="card support-card" id="support-card" data-moment="${esc(m.id)}">
+    <h2>${esc(SUPPORT_CARD.title)}</h2>
+    <p>${esc(SUPPORT_CARD.evening)}${sciMark(SUPPORT_FACTS.clock)}</p>
+    ${extra ? `<p>${esc(extra)}${sciMark(m.early ? SUPPORT_FACTS.twoWeeks : SUPPORT_FACTS.lapses)}</p>` : ''}
+    <p class="muted">${esc(SUPPORT_CARD.tip)}${sciMark(SUPPORT_FACTS.weeks)}</p>
+  </div>`;
+}
+
 // Guía: safety first (stop signs open, the rest one tap away), then the evidence.
 function viewGuide() {
   const brk = BREAKS.map((g, i) => {
     const color = { ok: 'var(--mint)', gray: 'var(--amber)', break: 'var(--alert)' }[g.level];
     return `<details class="fold brk-group" ${i === 0 ? 'open' : ''}><summary><span class="brk-head"><span class="d" style="background:${color}"></span>${esc(g.title)}</span></summary>
-      ${g.items.map((it) => `<div class="brk-item">${esc(it.name)} ${tag(it.label)}${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}</div>`).join('')}</details>`;
+      ${g.items.map((it) => `<div class="brk-item">${esc(it.name)} ${tag(it.label)}${sciMark({ label: it.label, text: it.note ? `${it.name}: ${it.note}` : it.name, sources: it.sources })}${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}</div>`).join('')}</details>`;
   }).join('');
   return `
   <section class="view">
@@ -526,6 +563,8 @@ function viewGuide() {
     </details>
 
     ${phasesBlock()}
+
+    ${hardHoursBlock()}
 
     <h2 class="section-title">${t`¿Rompe mi ayuno?`}</h2>
     <div class="card">${brk}<p class="small" style="margin:6px 0 0">${tag('CREENCIA')}${esc(BREAKS_MYTH.replace(/^[^:«]+: /, ''))}</p>
@@ -553,6 +592,7 @@ function viewMe() {
         ? `<h2 class="section-title">${t`Avisos`}</h2>
     <div class="card">
       <button class="btn block" style="margin-top:0" id="notif-btn" ${notifOn ? 'disabled' : ''}>${notifOn ? t('🔔 Aviso de meta activado') : t('🔔 Avisarme al llegar a la meta')}</button>
+      <button class="btn block" id="support-btn" aria-pressed="${!state.settings.supportOff}">${state.settings.supportOff ? t('🕯️ Apoyo en horas difíciles: apagado') : t('🕯️ Apoyo en horas difíciles: encendido')}</button>
       <p class="muted small" style="margin:8px 2px 0">${t`Avisa con la app abierta. En iPhone, instálala en la pantalla de inicio.`}</p>
     </div>`
         : ''
@@ -681,6 +721,7 @@ function tick() {
       notifyGoal();
     }
   }
+  supportTick(now, p.done);
   if (tab !== 'timer') return;
   updateRing(p.ratio);
   if (state.game && Math.floor(now / 1000) % 15 === 0) realm.updateLiveStrip(state, game(), now);
@@ -701,6 +742,45 @@ function tick() {
   if (nextEl && p.done) nextEl.remove();
   else if (nextEl && next) nextEl.textContent = t`Siguiente: ${next.title} en ~${formatHoursShort(Math.max(0, next.fromHour - elapsedH))}`;
   document.querySelectorAll('.ring-tick').forEach((t) => t.classList.toggle('passed', elapsedH >= Number(t.dataset.h)));
+}
+
+// Hard-hour support: show or hide the card as the moment starts or ends, and send one nudge per moment.
+let lastNudgeId = localStorage.getItem('fastheim.support.last');
+let supportRendering = false;
+function supportTick(now, done) {
+  if (state.settings.supportOff) return;
+  const fast = supportFast();
+  const m = done ? null : currentMoment(fast, now);
+  if (tab === 'timer') {
+    const shown = document.getElementById('support-card')?.dataset.moment ?? null;
+    if ((m?.id ?? null) !== shown && !supportRendering) {
+      supportRendering = true; // render() calls tick() again: never loop
+      try {
+        render();
+      } finally {
+        supportRendering = false;
+      }
+      return;
+    }
+  }
+  if (!m || !dueNudge(fast, now, lastNudgeId)) return;
+  lastNudgeId = m.id;
+  try {
+    localStorage.setItem('fastheim.support.last', m.id);
+  } catch {
+    /* private mode: the nudge may repeat after a reload */
+  }
+  if (document.visibilityState === 'visible') {
+    if (tab !== 'timer') toast(SUPPORT_NUDGE.title); // on the timer the card itself is the notice
+  }
+  else notify(SUPPORT_NUDGE.title, { body: SUPPORT_NUDGE.body, icon: 'icons/icon-192.png', tag: 'support' });
+}
+
+async function notify(title, opts) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const reg = await navigator.serviceWorker?.getRegistration();
+  if (reg) reg.showNotification(title, opts);
+  else new Notification(title, opts);
 }
 
 async function notifyGoal() {
@@ -1203,6 +1283,10 @@ function bind() {
       },
     ),
   );
+  $('#support-btn')?.addEventListener('click', () => {
+    const { supportOff, ...others } = state.settings;
+    commit({ ...state, settings: supportOff ? others : { ...others, supportOff: true } });
+  });
   $('#notif-btn')?.addEventListener('click', async () => {
     const res = await Notification.requestPermission();
     toast(res === 'granted' ? t('Aviso activado.') : t('Permiso no concedido.'));
@@ -1211,6 +1295,7 @@ function bind() {
 }
 
 // ---------- boot ----------
+bindScience(openSheet);
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
 window.addEventListener('hashchange', render);
 motion.installPressFeedback(document);

@@ -8,7 +8,7 @@ import { t } from '../i18n/index.js';
 // State shape (version 1):
 // {
 //   version: 1,
-//   settings: { protocolId, safetyAcceptedAt, medicalAckAt, theme },
+//   settings: { protocolId, safetyAcceptedAt, medicalAckAt, theme, supportOff? },
 //   active: null | { start, targetHours, protocolId },
 //   fasts: [{ id, start, end, targetHours, protocolId, note }],
 //   weights: [{ id, at, kg }],
@@ -74,6 +74,8 @@ export function normalize(raw) {
     protocolId: validProtocolId(s.protocolId) ? s.protocolId : base.settings.protocolId,
     safetyAcceptedAt: isNum(s.safetyAcceptedAt) ? s.safetyAcceptedAt : null,
     medicalAckAt: isNum(s.medicalAckAt) ? s.medicalAckAt : null,
+    // Hard-hour nudges are on unless the user turned them off.
+    ...(s.supportOff === true ? { supportOff: true } : {}),
   };
   const a = raw.active;
   if (a && isNum(a.start) && isTarget(a.targetHours)) {

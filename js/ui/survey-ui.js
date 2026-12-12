@@ -3,6 +3,7 @@
 import { SEX, EXPERIENCE, HEALTH_FLAGS, LIMITS, evaluate } from '../core/survey.js';
 import { resolveProtocol, eatingWindowHours } from '../core/protocols.js';
 import * as safety from '../content/safety.js';
+import { SCIENCE_HINT } from '../content/evidence.js';
 import { t } from '../i18n/index.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -120,6 +121,7 @@ const STEPS = [
         ${proto ? `<p class="sv-lead">${t`${esc(plainProtocol(proto))}. Dormir cuenta.`}</p>` : ''}
         ${statusCard}
         <div class="card alert"><h2>${t`Detente ya si notas`}</h2><ul class="list">${safety.STOP_NOW.map((s) => `<li>${esc(s)}</li>`).join('')}</ul><p class="action">${esc(safety.STOP_NOW_ACTION)}</p></div>
+        <p class="muted small sv-note">${esc(SCIENCE_HINT)}</p>
         <p class="muted small sv-note">${esc(safety.DISCLAIMER)}</p>`;
     },
   },

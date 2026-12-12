@@ -1,6 +1,14 @@
 // it catalog. Key = Spanish source text; see docs/js/i18n/index.js.
 // Rewritten by tools/i18n/fill.mjs (order follows the source files); edit values freely.
 export default {
+  // docs/js/content/evidence.js
+  "Sección «{0}», párrafo {1}": "Sezione «{0}», paragrafo {1}",
+  "Sección «{0}»": "Sezione «{0}»",
+  " y tabla {0}": " e tabella {0}",
+  ", página {0}": ", pagina {0}",
+  "🔬 = hay un estudio detrás. Tócalo para abrir el artículo oficial.": "🔬 = c'è uno studio dietro. Toccalo per aprire l'articolo ufficiale.",
+  "PROVISIONAL: leído solo en resumen. Aún no cuenta como respaldo.": "PROVVISORIO: letto solo l'abstract. Non conta ancora come prova.",
+  "Párrafos contados en el texto completo de PubMed Central.": "Paragrafi contati nel testo completo di PubMed Central.",
   // docs/js/content/guide.js
   "Permitido": "Consentito",
   "Agua natural, mineral o con gas": "Acqua naturale, minerale o frizzante",
@@ -74,6 +82,19 @@ export default {
   "Respiración rápida, aliento afrutado y vómitos": "Respiro rapido, alito fruttato e vomito",
   "Busca atención médica urgente.": "Cerca assistenza medica urgente.",
   "Los ayunos de 48 horas o más solo deben hacerse con supervisión médica. Fuera de una clínica no hay datos de seguridad comparables, y pasar más de 5 días con una ingesta mínima expone al riesgo de síndrome de realimentación.": "I digiuni di 48 ore o più devono essere fatti solo con supervisione medica. Fuori da una clinica non ci sono dati di sicurezza comparabili, e passare più di 5 giorni con un apporto minimo espone al rischio di sindrome da rialimentazione.",
+  // docs/js/content/support.js
+  "El hambre tiene reloj propio: sube hacia las 20 h y baja hacia las 8 h, hayas comido o no. Estudio de laboratorio con 12 adultos sanos.": "La fame ha un suo orologio: sale verso le 20 e scende verso le 8, che tu abbia mangiato o no. Studio di laboratorio su 12 adulti sani.",
+  "En un programa de dieta con 189 adultos, los deslices fueron más frecuentes de 18 a 21 h, en casa y en fin de semana. Era una dieta, no un ayuno.": "In un programma di dieta con 189 adulti, gli sgarri sono stati più frequenti dalle 18 alle 21, a casa e nel fine settimana. Era una dieta, non un digiuno.",
+  "En ese mismo programa, a más hambre en un momento dado, más probable fue el desliz siguiente (unas 1.3 veces por cada punto de hambre).": "Nello stesso programma, più fame in un dato momento, più probabile lo sgarro successivo (circa 1,3 volte per ogni punto di fame).",
+  "En 16 adultos con obesidad que hacían ayuno modificado en días alternos, el hambre del día de ayuno fue alta la primera semana y bajó tras dos semanas.": "In 16 adulti con obesità che facevano digiuno modificato a giorni alterni, la fame del giorno di digiuno è stata alta la prima settimana ed è scesa dopo due settimane.",
+  "21 personas con meses de ventana diaria contaron que el hambre y el estar mirando el reloj cedieron entre las 3 y las 8 semanas. Les sirvió tomar agua o café solo y mantenerse ocupadas. Son testimonios.": "21 persone con mesi di finestra quotidiana hanno raccontato che la fame e il guardare l'orologio si sono attenuati tra le 3 e le 8 settimane. Le ha aiutate bere acqua o caffè nero e tenersi occupate. Sono testimonianze.",
+  "Con ventana temprana (comer de 8 a 14 h), 11 adultos con sobrepeso tuvieron menos apetito a mediodía y más a la hora de acostarse. Fueron 4 días.": "Con finestra anticipata (mangiare dalle 8 alle 14), 11 adulti in sovrappeso hanno avuto meno appetito a metà giornata e più all'ora di andare a letto. Sono stati 4 giorni.",
+  "Hora difícil": "Ora difficile",
+  "A esta hora el hambre suele subir. Luego baja.": "A quest'ora la fame tende a salire. Poi scende.",
+  "En fin de semana cuesta más.": "Nel fine settimana è più dura.",
+  "Las primeras semanas son las más duras.": "Le prime settimane sono le più dure.",
+  "Agua o café solo, y algo que te ocupe.": "Acqua o caffè nero, e qualcosa che ti tenga occupato.",
+  "A esta hora el hambre suele subir; luego baja. Agua y algo que te ocupe. Si te sientes mal, detente.": "A quest'ora la fame tende a salire; poi scende. Acqua e qualcosa che ti tenga occupato. Se ti senti male, fermati.",
   // docs/js/core/cards.js
   "Fastheim": "Fastheim",
   "Una hora a la vez.": "Un'ora alla volta.",
@@ -556,6 +577,8 @@ export default {
   "Insignias": "Distintivi",
   "conseguida": "ottenuto",
   "Cerrar": "Chiudi",
+  "Cuándo cuesta más": "Quando è più dura",
+  "Las horas y semanas difíciles": "Le ore e le settimane difficili",
   "Detente ya si notas": "Fermati subito se noti",
   "Urgencias": "Emergenze",
   "No ayunes sin médico si…": "Non digiunare senza medico se…",
@@ -568,6 +591,8 @@ export default {
   "Avisos": "Avvisi",
   "🔔 Aviso de meta activado": "🔔 Avviso obiettivo attivato",
   "🔔 Avisarme al llegar a la meta": "🔔 Avvisami quando raggiungo l'obiettivo",
+  "🕯️ Apoyo en horas difíciles: apagado": "🕯️ Sostegno nelle ore difficili: spento",
+  "🕯️ Apoyo en horas difíciles: encendido": "🕯️ Sostegno nelle ore difficili: acceso",
   "Avisa con la app abierta. En iPhone, instálala en la pantalla de inicio.": "Avvisa con l'app aperta. Su iPhone, installala nella schermata Home.",
   "Idioma": "Lingua",
   "Tus datos": "I tuoi dati",
@@ -858,6 +883,11 @@ export default {
   "🏆 ¡Jefe vencido! Restos: <b>{0}</b> · {1}": "🏆 Boss sconfitto! Resti: <b>{0}</b> · {1}",
   "📤 Compartir victoria": "📤 Condividi vittoria",
   "⭐ ¡Nivel {0}!": "⭐ Livello {0}!",
+  // docs/js/ui/science.js
+  "Ver el estudio": "Vedi lo studio",
+  "Ver el estudio (provisional)": "Vedi lo studio (provvisorio)",
+  "Abrir el artículo oficial": "Apri l'articolo ufficiale",
+  "Respaldo científico": "Base scientifica",
   // docs/js/ui/share.js
   "Únete: {0}": "Unisciti: {0}",
   "Únete a la guardia: https://{0}/": "Unisciti alla veglia: https://{0}/",

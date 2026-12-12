@@ -1,6 +1,8 @@
 // "¿Rompe mi ayuno?" Source: Fasting/que-rompe-el-ayuno.md ("Resumen para la app").
 // Labels copied as written. Products with calories are classified by composition: only the
 // high-fat shake was measured, so the rest carry SIN ESTUDIO DIRECTO (never raise a label).
+// `sources` point to content/evidence.js. All of them were read only as abstracts, so the UI shows
+// them as PROVISIONAL (hollow science mark), not as backing.
 
 import { t } from '../i18n/index.js';
 
@@ -10,7 +12,7 @@ export const BREAKS = [
     title: t('Permitido'),
     items: [
       { name: t('Agua natural, mineral o con gas'), label: 'REGLA DE ENSAYO' },
-      { name: t('Café solo'), label: 'MEDIDO', note: t('Una taza no cambia la glucosa en ayunas.') },
+      { name: t('Café solo'), label: 'MEDIDO', note: t('Una taza no cambia la glucosa en ayunas.'), sources: [{ ref: 'Sciarrillo 2021', read: 'resumen' }] },
       { name: t('Té e infusiones sin nada'), label: 'REGLA DE ENSAYO' },
       { name: t('Sal'), label: 'SIN ESTUDIO DIRECTO', note: t('No aporta energía.') },
     ],
@@ -19,9 +21,9 @@ export const BREAKS = [
     level: 'gray',
     title: t('Zona gris'),
     items: [
-      { name: t('Edulcorantes sin calorías'), label: 'MEDIDO', note: t('Sin efecto agudo en glucosa ni insulina; sin estudios dentro del ayuno.') },
-      { name: t('Refrescos sin azúcar'), label: 'MEDIDO', note: t('Igual que los edulcorantes.') },
-      { name: t('Chicle sin azúcar'), label: 'MEDIDO', note: t('Sin cambio en la glucosa en ayunas.') },
+      { name: t('Edulcorantes sin calorías'), label: 'MEDIDO', note: t('Sin efecto agudo en glucosa ni insulina; sin estudios dentro del ayuno.'), sources: [{ ref: 'Greyling 2020', read: 'resumen' }] },
+      { name: t('Refrescos sin azúcar'), label: 'MEDIDO', note: t('Igual que los edulcorantes.'), sources: [{ ref: 'Greyling 2020', read: 'resumen' }] },
+      { name: t('Chicle sin azúcar'), label: 'MEDIDO', note: t('Sin cambio en la glucosa en ayunas.'), sources: [{ ref: 'Kresge 2015', read: 'resumen' }] },
       { name: t('Electrolitos sin azúcar'), label: 'SIN ESTUDIO DIRECTO', note: t('Revisa la etiqueta: muchos llevan azúcar.') },
     ],
   },
@@ -31,7 +33,7 @@ export const BREAKS = [
     items: [
       { name: t('Cualquier alimento'), label: 'MEDIDO' },
       { name: t('Leche, crema o bebida vegetal en el café'), label: 'SIN ESTUDIO DIRECTO', note: t('Aporta calorías; nadie ha medido el efecto de cantidades pequeñas.') },
-      { name: t('Café con mantequilla o aceite MCT'), label: 'SIN ESTUDIO DIRECTO', note: t('Medido con un batido alto en grasa: baja las cetonas y sube la insulina.') },
+      { name: t('Café con mantequilla o aceite MCT'), label: 'SIN ESTUDIO DIRECTO', note: t('Medido con un batido alto en grasa: baja las cetonas y sube la insulina.'), sources: [{ ref: 'Deru 2024', read: 'resumen' }] },
       { name: t('Caldo de huesos'), label: 'SIN ESTUDIO DIRECTO' },
       { name: t('Proteína, BCAA o colágeno'), label: 'SIN ESTUDIO DIRECTO' },
       { name: t('Jugos, refrescos con azúcar o bebidas deportivas'), label: 'SIN ESTUDIO DIRECTO' },

@@ -7,6 +7,8 @@
 // full text passages, so only their figures appear.
 //
 // `read: 'resumen'` marks a source read only as an abstract; the UI shows that to the user.
+// `at` (full-text sources only) is where the finding is in the article: section heading and paragraph
+// number as counted in the PubMed Central full text. Citation and DOI live in content/evidence.js.
 
 import { t } from '../i18n/index.js';
 
@@ -64,7 +66,7 @@ export const PHASES = [
       {
         label: 'MEDIDO',
         text: t('La revisión más citada sitúa este «interruptor metabólico» entre las 12 y las 36 horas, según el glucógeno inicial y la actividad física.'),
-        sources: [{ ref: 'Anton 2017', read: 'completo' }],
+        sources: [{ ref: 'Anton 2017', read: 'completo', at: { section: /* i18n-ignore */ 'Introduction', paragraph: 5 } }],
       },
     ],
     myths: [
@@ -90,7 +92,7 @@ export const PHASES = [
       {
         label: 'PARCIAL',
         text: t('Tras 19 horas de ayuno, 12 voluntarios sanos tenían menos monocitos (células inflamatorias) en sangre. Es un cambio en un análisis, no un beneficio clínico demostrado.'),
-        sources: [{ ref: 'Jordan 2019', read: 'completo' }],
+        sources: [{ ref: 'Jordan 2019', read: 'completo', at: { section: /* i18n-ignore */ 'Results: Fasting Reduces the Pool of Circulating Monocytes in Healthy Humans and in Mice', paragraph: 1 } }],
       },
     ],
     myths: [
@@ -149,7 +151,7 @@ export const PHASES = [
       {
         label: 'MEDIDO',
         text: t('Los cambios amplios en las proteínas de la sangre aparecen a partir del tercer día. En 7 días solo con agua, 12 voluntarios perdieron 5.7 kg de media: 3.6 kg de masa magra y 1.6 kg de grasa. La masa magra se recuperó casi entera al volver a comer; la grasa perdida se mantuvo.'),
-        sources: [{ ref: 'Pietzner 2024', read: 'completo' }],
+        sources: [{ ref: 'Pietzner 2024', read: 'completo', at: { section: /* i18n-ignore */ 'Results: Study design', paragraph: 2 } }],
       },
     ],
     myths: [
