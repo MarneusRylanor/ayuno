@@ -420,12 +420,21 @@ body.no-scroll { overflow: hidden; }
 .attrs b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
 .attrs span { font-size: 11px; color: var(--muted); }
 .tree-card { text-align: center; background: radial-gradient(90% 80% at 50% 10%, rgba(61, 220, 151, 0.16), transparent 70%), var(--card); }
+.tree-stage { position: relative; margin: 0 auto; width: 240px; max-width: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .tree-art { margin: 0 auto; width: 240px; max-width: 100%; }
+.tree-stage .tree-art { width: 100%; }
+.tree-life { position: absolute; inset: 0; pointer-events: none; -webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent); mask-image: radial-gradient(closest-side, #000 82%, transparent); }
+.tree-stage.tree-surge .tree-art > * { animation: treeSurge 1.6s ease-out; }
+@keyframes treeSurge { 0% { filter: none; } 35% { filter: brightness(1.35) saturate(1.25); } 100% { filter: none; } }
+.tree-flow { min-height: 1.3em; margin: 2px 0 0; color: var(--amber); opacity: 0; transform: translateY(4px); transition: opacity 0.6s, transform 0.6s; }
+.tree-flow.show { opacity: 1; transform: none; }
+.sap { height: 5px; margin: 10px auto 4px; max-width: 220px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.sap span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--amber), var(--mint)); box-shadow: 0 0 10px rgba(255, 181, 71, 0.5); }
+.tree-art img { display: block; width: 100%; height: auto; mix-blend-mode: lighten; -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent); mask-image: radial-gradient(closest-side, #000 80%, transparent); animation: treeBreath 7s ease-in-out infinite; transform-origin: 50% 80%; }
 .tree-art canvas { display: block; mix-blend-mode: lighten; -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent); mask-image: radial-gradient(closest-side, #000 80%, transparent); }
-.tree-art img { display: block; width: 100%; height: auto; mix-blend-mode: lighten; -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent); mask-image: radial-gradient(closest-side, #000 80%, transparent); animation: treeBreath 7s ease-in-out infinite; }
 @keyframes treeBreath { 50% { filter: brightness(1.12) saturate(1.1); transform: scale(1.015); } }
 .tree-mini { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; vertical-align: -6px; }
-@media (prefers-reduced-motion: reduce) { .tree-art img { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tree-art img, .tree-stage.tree-surge .tree-art > * { animation: none; } .tree-flow { transition: none; } }
 .tree-name { font-size: 20px; font-weight: 700; margin-top: 4px; }
 .loot { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 12px 0 4px; }
 .class-list { display: flex; flex-direction: column; gap: 8px; }
@@ -640,3 +649,11 @@ html[data-vt-dir="back"]::view-transition-new(root) { animation-name: vtInLeft; 
 .soc-hidden { color: var(--amber); }
 .soc-flag { color: var(--muted); font-size: 14px; padding: 2px 6px; }
 .mod-item { border-color: color-mix(in srgb, var(--alert) 35%, transparent); }
+
+/* Launch seasons (core/seasons.js): season final tag, weakness, boss art. */
+.boss-tag.final { left: auto; right: 12px; background: rgba(255, 181, 71, 0.18); color: #ffd28a; }
+.boss-weak { margin: 0 0 10px; color: var(--muted); }
+.boss-weak b { color: #ffd28a; }
+.boss-art .boss-img { width: 140px; height: 140px; object-fit: contain; animation: bossIdle 3.6s ease-in-out infinite; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6)); }
+.boss-card.won .boss-art .boss-img { animation: none; filter: grayscale(0.7) drop-shadow(0 0 20px rgba(255, 181, 71, 0.6)); transform: rotate(-8deg); }
+@media (prefers-reduced-motion: reduce) { .boss-art .boss-img { animation: none !important; } }

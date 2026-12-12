@@ -4,6 +4,15 @@ import * as safety from '../content/safety.js';
 import { HOUR } from '../core/time.js';
 import { LUZ, FORJA, ASEDIO, RUNE_NAMES, playsLeft } from '../core/minigames.js';
 import { guardianSheet, orderBanner } from './guardian.js';
+import { currentStreak } from '../core/stats.js';
+import { vitality } from '../core/tree-life.js';
+import { WEAKNESSES } from '../core/seasons.js';
+
+// Boss art: Rive slot (key boss-<id>, inputs hit/victory) over the PNG or emoji fallback.
+export function bossArt(boss, cls = '') {
+  const still = boss.img ? `<img src="${esc(boss.img)}" alt="" class="boss-img">` : `<span>${boss.icon}</span>`;
+  return `<div class="boss-art rive-slot ${cls}" data-rive="boss-${esc(boss.id)}">${still}</div>`;
+}
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('es-MX');
@@ -41,10 +50,12 @@ export function viewRealm(state, d, now = Date.now()) {
   const tree = d.tree;
   const treeProgress = tree.next ? `${d.defeated}/${tree.next.min} jefes para ${tree.next.name}` : 'Etapa máxima';
   const fasting = !!state.active;
+  const treeIdx = Math.max(0, G.TREE_STAGES.findIndex((t) => t.name === tree.name));
+  const sap = treeVitality(state, todayHabits.length, d.weekStreak, now);
 
   return `
   <section class="view realm">
-    <header class="topbar"><div><h1 class="epic">Reino</h1><div class="sub">${esc(act.name)}${w.loop ? ' · Guardia del Reino' : ''}</div></div>
+    <header class="topbar"><div><h1 class="epic">Reino</h1><div class="sub">${esc(w.season ? `${w.season.name} · semana ${w.season.week}` : act.name)}${w.loop ? ' · Guardia del Reino' : ''}</div></div>
       <span class="chip" title="Semanas con 4 ayunos o más">🛡️ ${d.weekStreak} ${d.weekStreak === 1 ? 'semana' : 'semanas'}</span></header>
 
     <div class="card hero-card">
@@ -74,14 +85,16 @@ export function viewRealm(state, d, now = Date.now()) {
     <div class="section-title">Jefe de la semana</div>
     <div class="card boss-card ${w.won ? 'won' : ''}">
       ${returned && !w.won ? '<div class="boss-tag">Regresó de la niebla</div>' : ''}
-      <div class="boss-art"><span>${w.boss.icon}</span></div>
+      ${w.season?.final ? `<div class="boss-tag final">${w.boss.grand ? 'Jefe final' : 'Jefe de temporada'}</div>` : ''}
+      ${bossArt(w.boss)}
       <div class="boss-name epic">${esc(w.boss.name)}</div>
-      <p class="muted small boss-story">${esc(w.boss.story)}</p>
+      <p class="muted small boss-story">${esc(w.won && w.boss.chapter ? w.boss.chapter : w.boss.story)}</p>
+      ${w.season && !w.won && WEAKNESSES[w.boss.weakness] ? `<p class="small boss-weak"><b>Debilidad: ${esc(WEAKNESSES[w.boss.weakness].name)}.</b> ${esc(WEAKNESSES[w.boss.weakness].hint)} +10 % de daño.</p>` : ''}
       ${hpBar(w.hp, w.maxHp)}
       <p class="small boss-status">${
         w.won
           ? `¡Vencido! Restos: <b>${esc(w.loot.restos)}</b> · ${esc(w.loot.item)}`
-          : `Faltan ~${left} ${left === 1 ? 'ayuno' : 'ayunos'} de ${rank.goal} h. Se retira el domingo; no pierdes nada.`
+          : `Faltan ~${left} ${left === 1 ? 'ayuno' : 'ayunos'} de ${rank.goal} h. ${w.season ? 'El domingo se retira y llega el siguiente; no pierdes nada.' : 'Se retira el domingo; no pierdes nada.'}`
       }</p>
       ${returned && !w.won && !w.hits.length ? '<button class="btn block" id="skip-boss">Pasar al siguiente jefe</button>' : ''}
     </div>
@@ -122,9 +135,14 @@ export function viewRealm(state, d, now = Date.now()) {
     <div class="section-title">El Árbol de la Vela</div>
     <div class="card tree-card">
       ${orderBanner()}
-      <div class="tree-art rive-slot" data-rive="arbol" data-size="240" data-rive-etapa="${Math.max(0, G.TREE_STAGES.findIndex((t) => t.name === tree.name))}"><img src="${G.treeImage(tree)}" width="240" height="240" alt="${esc(tree.name)}" decoding="async"></div>
+      <div class="tree-stage" id="tree-life" data-stage="${treeIdx}" data-vitality="${sap}" role="img" aria-label="${esc(tree.name)}, savia ${Math.round(sap * 100)} %">
+        <div class="tree-art rive-slot" data-rive="arbol" data-size="240" data-rive-etapa="${treeIdx}"><img src="${G.treeImage(tree)}" width="240" height="240" alt="" decoding="async"></div>
+      </div>
+      <p class="tree-flow small" aria-live="polite"></p>
       <div class="epic tree-name">${esc(tree.name)}</div>
       <div class="small muted">${esc(treeProgress)}</div>
+      <div class="sap" title="La savia sube con tu constancia: racha de días, horas y hábitos de hoy"><span style="width:${Math.round(sap * 100)}%"></span></div>
+      <div class="small muted">Savia ${Math.round(sap * 100)} % · crece con tu constancia</div>
       ${
         d.loot.length
           ? `<div class="loot">${d.loot.slice(-6).reverse().map((l) => `<span class="chip">${esc(l.item)}</span>`).join('')}</div>`
@@ -153,6 +171,14 @@ export function viewRealm(state, d, now = Date.now()) {
       .join('')}</div>
     <p class="footer-note">El juego cuenta hasta 16 h por ayuno. Los ayunos de 48 h o más quedan fuera del juego. Detenerte o comer nunca te quita nada.</p>
   </section>`;
+}
+
+// How alive the Tree looks (0.15–1): day streak, week streak, today's hours and habits.
+export function treeVitality(state, habitsToday, weekStreak, now = Date.now()) {
+  const today = dayKeyLocal(now);
+  let todayHours = state.active ? Math.max(0, (now - state.active.start) / HOUR) : 0;
+  for (const f of state.fasts ?? []) if (dayKeyLocal(f.end) === today) todayHours += (f.end - f.start) / HOUR;
+  return vitality({ dayStreak: currentStreak(state.fasts ?? [], now), weekStreak, todayHours, habitsToday });
 }
 
 function dayKeyLocal(ms) {
@@ -334,7 +360,7 @@ export function battleResult(before, after, fastId) {
     <div class="battle-boss"><span class="bb-icon ${won ? 'down' : 'hit'}">${hit.week.boss.icon}</span><span class="dmg">−${fmt(hit.damage)}</span></div>
     <div class="epic" style="font-size:17px;margin:4px 0 8px">${esc(hit.week.boss.name)}</div>
     ${hpBar(hit.hpAfter, hit.week.maxHp, { from })}
-    <div class="small muted" style="margin-top:8px">+${s.xp} XP · +${fmt(s.power)} Poder${s.habitMult ? ` · hábitos +${Math.round(s.habitMult * 100)} %` : ''}${s.blessed ? ' · Bendición +5 %' : ''}</div>
+    <div class="small muted" style="margin-top:8px">+${s.xp} XP · +${fmt(s.power)} Poder${s.habitMult ? ` · hábitos +${Math.round(s.habitMult * 100)} %` : ''}${s.blessed ? ' · Bendición +5 %' : ''}${hit.weakness ? ` · ${esc(WEAKNESSES[hit.weakness].name)} +10 %` : ''}</div>
     ${won ? `<div class="loot-drop">🏆 ¡Jefe vencido! Restos: <b>${esc(hit.week.loot.restos)}</b> · ${esc(hit.week.loot.item)}</div><button class="btn block" id="share-boss">📤 Compartir victoria</button>` : ''}
     ${after.level.level > before.level.level ? `<div class="loot-drop">⭐ ¡Nivel ${after.level.level}!</div>` : ''}
   </div>`;

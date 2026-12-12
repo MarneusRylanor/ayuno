@@ -19,6 +19,8 @@ import * as social from './ui/social-ui.js';
 import { guardianBlock, guardianSheet } from './ui/guardian.js';
 import * as motion from './ui/motion.js';
 import { hydrateRive, pruneRive, riveFire, riveSet } from './ui/rive.js';
+import { mountTreeLife } from './ui/tree-life.js';
+import { deeds as treeDeeds } from './core/tree-life.js';
 
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet-root');
@@ -68,9 +70,20 @@ function readTab() {
   return ['timer', 'realm', 'phases', 'progress', 'guide'].includes(t) ? t : 'timer';
 }
 
+// Preview of the launch calendar before launch: localStorage 'fastheim-preview-launch' = 'YYYY-MM-DD'.
+// Without it, SEASON_CONFIG (core/seasons.js) decides; it is off until launch.
+const previewLaunch = (() => {
+  try {
+    return localStorage.getItem('fastheim-preview-launch');
+  } catch {
+    return null;
+  }
+})();
+const seasonOpts = previewLaunch ? { seasons: { enabled: true, launch: previewLaunch } } : {};
+
 function game() {
   if (!state.game) return null;
-  return deriveGame(state.game, state.fasts, Date.now());
+  return deriveGame(state.game, state.fasts, Date.now(), seasonOpts);
 }
 
 function ctx() {
@@ -472,6 +485,15 @@ function render() {
     }
     pruneRive();
     hydrateRive(app).then(() => riveSet(heroKey(), 'fasting', !!state.active));
+    const tree = app.querySelector('#tree-life');
+    if (tree)
+      mountTreeLife(tree, {
+        stage: Number(tree.dataset.stage),
+        vitality: Number(tree.dataset.vitality),
+        fasting: !!state.active,
+        caption: app.querySelector('.tree-flow'),
+        getDeeds: () => treeDeeds(state, Date.now()),
+      });
   };
   if (dir) swapped.then(after);
   else after();

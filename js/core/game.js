@@ -12,6 +12,7 @@
 
 import { HOUR, dayKey } from './time.js';
 import { emptyMinigames, normalizeMinigames } from './minigames.js';
+import { SEASON_CONFIG, WEAKNESS_BONUS, seasonWeek } from './seasons.js';
 
 export const CAP_HOURS = 16;
 export const EXCLUDED_FROM_HOURS = 48;
@@ -182,6 +183,27 @@ export function bossMaxHp(boss, spec, rankId, firstWeek = false) {
   return Math.round(hp * (firstWeek ? 1 - FIRST_BOSS_DISCOUNT : 1));
 }
 
+// Launch-calendar weakness (core/seasons.js): rewards constancy, never longer fasts.
+export function weaknessHit(weakness, game, fast, prev, score, blessed) {
+  switch (weakness) {
+    case 'hora': {
+      if (!prev) return false;
+      const diff = Math.abs(((fast.start - prev.start) / HOUR) % 24);
+      return Math.min(diff, 24 - diff) <= 1;
+    }
+    case 'meta':
+      return score.hours >= rankInfo(score.rankId).goal;
+    case 'fuego':
+      return !prev || fast.start - prev.end >= 36 * HOUR;
+    case 'habitos':
+      return score.habits.length >= 2;
+    case 'arbol':
+      return blessed;
+    default:
+      return false;
+  }
+}
+
 // ---------- Weeks ----------
 // Monday 00:00 local of the week containing ms.
 export function weekStart(ms) {
@@ -348,7 +370,9 @@ export function scoreFast(game, fast, prev = null, blessed = false) {
 }
 
 // ---------- Full derived state ----------
-export function deriveGame(game, fasts, now = Date.now()) {
+// opts.seasons: launch calendar config (core/seasons.js). Off by default.
+export function deriveGame(game, fasts, now = Date.now(), opts = {}) {
+  const seasonCfg = opts.seasons ?? SEASON_CONFIG;
   const counted = fasts.filter((f) => f.end >= game.startedAt && countsInGame(f)).sort((a, b) => a.end - b.end);
   // Blessings: each rest blesses the next fast that ends after it, max 2 per week.
   const restsByWeek = {};
@@ -365,6 +389,7 @@ export function deriveGame(game, fasts, now = Date.now()) {
     else pendingBlessing = true;
   }
 
+  const countedIdx = new Map(counted.map((f, i) => [f.id, i]));
   const scores = new Map();
   let xp = 0;
   let power = 0;
@@ -387,35 +412,44 @@ export function deriveGame(game, fasts, now = Date.now()) {
     const spec = valueAt(game.classHistory, Math.max(ws, game.startedAt), 'brasas');
     const rankId = valueAt(game.rankHistory, Math.max(ws, game.startedAt), 'aprendiz');
     const act = rankInfo(rankId).act;
-    if (act !== pointer.act) {
-      pointer = { act, idx: 0 };
+    const season = seasonWeek(ws, seasonCfg);
+    if (season) {
+      // Launch calendar: same boss for everyone this week; a retired boss does not come back.
       carryHp = null;
-    }
-    if (game.bossChoice[ws] === 'next' && carryHp !== null) {
-      pointer.idx += 1;
-      carryHp = null;
+    } else {
+      if (act !== pointer.act) {
+        pointer = { act, idx: 0 };
+        carryHp = null;
+      }
+      if (game.bossChoice[ws] === 'next' && carryHp !== null) {
+        pointer.idx += 1;
+        carryHp = null;
+      }
     }
     const list = ACTS[pointer.act].bosses;
-    const boss = list[pointer.idx % list.length];
+    const boss = season ? season.boss : list[pointer.idx % list.length];
     const maxHp = bossMaxHp(boss, spec, rankId, firstWeek);
     let hp = carryHp ?? maxHp;
     const hits = [];
     for (const f of counted.filter((x) => x.end >= ws && x.end < we)) {
       if (hp <= 0) break;
-      const dmg = scores.get(f.id).damage;
+      const s = scores.get(f.id);
+      const weak = season && weaknessHit(boss.weakness, game, f, counted[countedIdx.get(f.id) - 1] ?? null, s, blessedFast.has(f.id));
+      const dmg = weak ? round2(s.damage * (1 + WEAKNESS_BONUS)) : s.damage;
       hp = round2(Math.max(0, hp - dmg));
-      hits.push({ fastId: f.id, damage: dmg, hpAfter: hp });
+      hits.push({ fastId: f.id, damage: dmg, hpAfter: hp, ...(weak ? { weakness: boss.weakness } : {}) });
     }
     const weekFasts = counted.filter((x) => x.end >= ws && x.end < we);
     const won = hp <= 0;
-    const entry = { weekStart: ws, boss, act: pointer.act, maxHp, hp, hits, won, fasts: weekFasts.length, hoursList: weekFasts.map(gameHours), current: now < we, loop: Math.floor(pointer.idx / list.length) };
+    const entry = { weekStart: ws, boss, act: pointer.act, maxHp, hp, hits, won, fasts: weekFasts.length, hoursList: weekFasts.map(gameHours), current: now < we, loop: season ? season.loop : Math.floor(pointer.idx / list.length) };
+    if (season) entry.season = { index: season.season, name: season.seasonName, week: season.week, final: season.final };
     if (won) {
       defeated += 1;
-      entry.loot = lootFor(boss.id, ws);
+      entry.loot = season ? { ...lootFor(boss.id, ws), restos: boss.restos } : lootFor(boss.id, ws);
       loot.push({ ...entry.loot, bossId: boss.id, weekStart: ws });
-      pointer.idx += 1;
+      if (!season) pointer.idx += 1;
       carryHp = null;
-    } else if (now >= we) {
+    } else if (now >= we && !season) {
       carryHp = hp; // retired to the mist, keeps remaining HP
     }
     history.push(entry);
