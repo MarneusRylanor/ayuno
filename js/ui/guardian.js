@@ -1,5 +1,6 @@
 // Council of the Order: knight portrait + solemn line. Text: core/guardian.js.
 import { ORDER, pickLine } from '../core/guardian.js';
+import { currentGender } from '../core/game.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -19,7 +20,7 @@ export function knightImg(size = 112) {
 
 // Block for sheets/celebrations. moment: key of MOMENTS; seed: stable id of the event.
 export function guardianBlock(moment, seed, vars = {}) {
-  const { text, member } = pickLine(moment, seed, vars);
+  const { text, member } = pickLine(moment, seed, { gender: currentGender(), ...vars });
   return `<div class="guardian" data-moment="${esc(moment)}">
     <div class="g-portrait"><div class="rive-slot" data-rive="knight" data-size="140">${knightImg(140)}</div><div class="g-seal" aria-hidden="true">${knightCrestSeal(member.crest)}</div></div>
     <div class="g-title epic">${esc(member.title)}</div>

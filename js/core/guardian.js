@@ -25,7 +25,7 @@ export const MOMENTS = {
   welcome: {
     by: 'custodio',
     lines: [
-      'Velador, la Orden te ha visto llegar. El Alto Consejo te recibe. Que tu Vela no se apague.',
+      '{hero}, la Orden te ha visto llegar. El Alto Consejo te recibe. Que tu Vela no se apague.',
       'Has cruzado la puerta del Árbol. Desde hoy, El Alto Consejo da fe de cada una de tus guardias.',
     ],
   },
@@ -43,7 +43,7 @@ export const MOMENTS = {
     lines: [
       'Guardia cumplida. El Heraldo lo proclama ante El Alto Consejo.',
       'Tu Vela ardió hasta el final. La Orden inclina la espada ante ti.',
-      'Que conste en la Crónica: el Velador sostuvo su guardia.',
+      'Que conste en la Crónica: {la} {hero} sostuvo su guardia.',
       'El Alto Consejo ha visto tu constancia. Así se forjan los guardianes.',
     ],
   },
@@ -51,7 +51,7 @@ export const MOMENTS = {
     by: 'heraldo',
     lines: [
       'Retirarse a tiempo también es honor. El Alto Consejo no juzga la hora, sino la intención.',
-      'Las horas hechas quedan escritas. El Fuego del Campamento te espera, Velador.',
+      'Las horas hechas quedan escritas. El Fuego del Campamento te espera, {hero}.',
       'Ningún caballero carga solo con su guardia. Mañana la Vela se enciende otra vez.',
     ],
   },
@@ -65,7 +65,7 @@ export const MOMENTS = {
   rankUp: {
     by: 'maestre',
     lines: [
-      'Arrodíllate, Velador. Te levantas como {name}.',
+      'Arrodíllate, {hero}. Te levantas como {name}.',
       'El Maestre de Armas te entrega tu nuevo rango: {name}. Llévalo con templanza.',
     ],
   },
@@ -77,13 +77,16 @@ export const MOMENTS = {
     by: 'custodio',
     lines: [
       'Descansa bajo el Árbol. La Orden monta guardia mientras recobras fuerzas.',
-      'El Árbol te bendice. Nadie cruzará mientras duermes, Velador.',
+      'El Árbol te bendice. Nadie cruzará mientras duermes, {hero}.',
     ],
   },
 };
 
 // Deterministic pick so the same event always shows the same line.
+// vars.gender ('male'|'female') picks «Velador»/«Veladora» for {hero} and «el»/«la» for {la}.
 export function pickLine(moment, seed = 0, vars = {}) {
+  const female = vars.gender === 'female';
+  vars = { hero: female ? 'Veladora' : 'Velador', la: female ? 'la' : 'el', ...vars };
   const m = MOMENTS[moment];
   if (!m) throw new Error(`Unknown moment: ${moment}`);
   const n = Math.abs(hash(String(seed))) % m.lines.length;

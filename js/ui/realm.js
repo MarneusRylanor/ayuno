@@ -112,7 +112,7 @@ export function viewRealm(state, d, now = Date.now()) {
 
     <div class="section-title">Hábitos de hoy</div>
     <div class="card">
-      <p class="small muted" style="margin:0 0 10px">Tus buenos hábitos entrenan a tu Velador. ${habitBonus ? `<b style="color:var(--mint)">+${habitBonus} % de daño</b> en tu próximo golpe.` : 'Hasta +15 % de daño.'}</p>
+      <p class="small muted" style="margin:0 0 10px">Tus buenos hábitos entrenan a tu ${G.heroWord()}. ${habitBonus ? `<b style="color:var(--mint)">+${habitBonus} % de daño</b> en tu próximo golpe.` : 'Hasta +15 % de daño.'}</p>
       <div class="habits">${G.HABITS.map(
         (h) => `<button class="habit ${todayHabits.includes(h.id) ? 'on' : ''}" data-habit="${h.id}" aria-pressed="${todayHabits.includes(h.id)}"><span>${h.icon}</span>${esc(h.name)}<small>${esc(h.attr)}</small></button>`,
       ).join('')}</div>
@@ -181,7 +181,7 @@ export function classSheet(ctx) {
     <p class="muted small">${can ? 'Puedes cambiar una vez por semana. No pierdes nivel, Poder ni Árbol.' : 'Ya cambiaste esta semana. Podrás cambiar el lunes.'}</p>
     <div class="class-list">${Object.keys(G.CLASSES).map(card).join('')}</div>
     <h2 class="epic" style="font-size:19px;margin-top:20px">Clases dobles</h2>
-    <p class="muted small">${mix ? 'La mejor curva de cada tramo de dos clases, con un 10 % menos.' : 'Se desbloquean al llegar a Escudero/a.'}</p>
+    <p class="muted small">${mix ? 'La mejor curva de cada tramo de dos clases, con un 10 % menos.' : `Se desbloquean al llegar a ${G.rankName('escudero')}.`}</p>
     ${mix ? `<div class="class-list">${Object.keys(G.MIXES).map(card).join('')}</div>` : ''}
     <div class="actions"><button class="btn" data-close>Cerrar</button></div>`,
     {

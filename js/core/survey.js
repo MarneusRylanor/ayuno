@@ -6,7 +6,7 @@
 //   "basada en práctica de los ensayos". Lowest-authority file: shown as a suggestion, never as a prescription.
 // The app informs; it does not diagnose or prescribe.
 
-export const SEX = { male: 'Hombre', female: 'Mujer', other: 'Prefiero no decir' };
+export const SEX = { male: 'Hombre', female: 'Mujer' };
 
 export const GOALS = {
   lose: 'Perder peso',

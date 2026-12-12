@@ -8,7 +8,7 @@ import { BREAKS, BREAKS_MYTH, BREAK_FAST_TIPS, MOTIVATION } from './content/guid
 import { launchConfetti } from './ui/confetti.js';
 import { runSurvey } from './ui/survey-ui.js';
 import { GOALS, EXPERIENCE, evaluate } from './core/survey.js';
-import { deriveGame, toggleHabit, rest, skipRetiredBoss, weekStart, nextWeek, classInfo } from './core/game.js';
+import { setGender, deriveGame, toggleHabit, rest, skipRetiredBoss, weekStart, nextWeek, classInfo } from './core/game.js';
 import * as realm from './ui/realm.js';
 import { shareSheet } from './ui/share.js';
 import { playLuz } from './ui/games/luz.js';
@@ -26,6 +26,7 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 
 let state = store.load(localStorage);
 if (state.profile && !state.game) state = store.ensureGame(state);
+setGender(state.profile?.sex);
 let tab = readTab();
 let renderedTab = null;
 let tickTimer = null;
@@ -42,6 +43,7 @@ const sourceLine = (sources) =>
 
 function commit(next, { rerender = true } = {}) {
   state = next;
+  setGender(state.profile?.sex);
   store.save(localStorage, state);
   if (rerender) render();
   social.syncVigil(state.active);
@@ -432,7 +434,7 @@ function viewGuide() {
 function viewRealmTab() {
   if (!state.game) {
     return `<section class="view"><header class="topbar"><div><h1 class="epic">Reino</h1></div></header>
-      <div class="card"><p>Completa la encuesta para crear a tu Velador.</p><button class="cta start" id="survey-btn">Crear personaje</button></div></section>`;
+      <div class="card"><p>Completa la encuesta para crear tu personaje.</p><button class="cta start" id="survey-btn">Crear personaje</button></div></section>`;
   }
   // Social entry card goes at the end of the Reino view.
   return realm.viewRealm(state, game()).replace(/<\/section>\s*$/, `${social.entryCard()}</section>`);
@@ -976,6 +978,7 @@ window.addEventListener('resize', () => motion.moveTabPill(document.querySelecto
 window.addEventListener('storage', (e) => {
   if (e.key === store.STORAGE_KEY) {
     state = store.load(localStorage);
+    setGender(state.profile?.sex);
     render();
   }
 });

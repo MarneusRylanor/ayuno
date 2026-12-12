@@ -2,7 +2,7 @@
 import { SEX, GOALS, EXPERIENCE, HEALTH_FLAGS, LIMITS, bmi, evaluate } from '../core/survey.js';
 import { resolveProtocol } from '../core/protocols.js';
 import * as safety from '../content/safety.js';
-import { CLASSES, resourceFor } from '../core/game.js';
+import { CLASSES, resourceFor, heroWord } from '../core/game.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -104,9 +104,9 @@ const STEPS = [
   {
     id: 'hero',
     title: 'Elige tu clase',
-    render: (p) => `<p class="muted small" style="margin-top:0">En las Tierras de la Vela, cada hora de ayuno da poder a tu Velador. Ninguna gana más por pasar de 16 h; cambia cómo ganan. Podrás cambiarla cada semana.</p>
+    render: (p) => `<p class="muted small" style="margin-top:0">En las Tierras de la Vela, cada hora de ayuno da poder a tu ${heroWord(p.sex === 'female' ? 'female' : 'male')}. Ninguna gana más por pasar de 16 h; cambia cómo ganan. Podrás cambiarla cada semana.</p>
       <div class="opts">${Object.values(CLASSES)
-        .map((c) => choice('hero', c.id, `${c.icon}  ${c.name}`, (p.heroClass ?? 'brasas') === c.id, `${c.blurb} ${c.resource}: ${resourceFor(c.id, 12)} con 12 h.${c.recommended ? ' Recomendada al empezar.' : ''}`))
+        .map((c) => choice('hero', c.id, `${c.icon}  ${c.names[p.sex === 'female' ? 'female' : 'male']}`, (p.heroClass ?? 'brasas') === c.id, `${c.blurb} ${c.resource}: ${resourceFor(c.id, 12)} con 12 h.${c.recommended ? ' Recomendada al empezar.' : ''}`))
         .join('')}</div>`,
     read: (el) => ({ heroClass: el.querySelector('input[name=hero]:checked')?.value }),
     valid: (p) => (p.heroClass ? null : 'Elige una clase.'),

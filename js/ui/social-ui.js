@@ -11,7 +11,10 @@ import { hpBar } from './realm.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => (Math.round(Number(n) * 10) / 10).toLocaleString('es-MX');
 const PREFS_KEY = 'ayuno.social.prefs.v1';
-const RANK_NAMES = { aprendiz: 'Aprendiz', escudero: 'Escudero/a', caballero: 'Caballero/a de la Vela' };
+// Titles follow each person's gender. Other people's rows carry `gender` once the
+// social layer publishes it; until then their titles use the masculine form.
+const genderOf = (row, own = false) => (own ? G.currentGender() : row?.gender === 'female' ? 'female' : 'male');
+const rankLabel = (id, gender) => (G.RANKS.some((r) => r.id === id) ? G.rankName(id, gender) : '');
 
 let api = null;
 function getApi() {
@@ -73,8 +76,8 @@ function savePrefs(p) {
   localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs(), ...p }));
 }
 
-const classLabel = (spec) => {
-  const c = G.classInfo(spec || 'brasas');
+const classLabel = (spec, gender = G.currentGender()) => {
+  const c = G.classInfo(spec || 'brasas', gender);
   return `${c.icon} ${esc(c.name)}`;
 };
 const bossName = (key) => G.ACTS.flatMap((a) => a.bosses).find((b) => b.id === key) ?? { name: 'Jefe del gremio', icon: '👹' };
@@ -388,7 +391,7 @@ export function openSocial(ctx, derived) {
           const opts = R.embersFor(r.state);
           return `<div class="card vigil ${r.state}">
             <div class="row"><span class="vigil-flame">${r.state === 'cumplida' ? '🍲' : '🕯️'}</span>
-              <div style="flex:1"><b>${esc(r.display_name)}</b> <span class="small muted">${classLabel(r.hero_class)}${r.in_guild ? ' · gremio' : ''}</span>
+              <div style="flex:1"><b>${esc(r.display_name)}</b> <span class="small muted">${classLabel(r.hero_class, genderOf(r))}${r.in_guild ? ' · gremio' : ''}</span>
                 <div class="small">${esc(R.vigilLabel(r))}</div>
                 ${r.state === 'cumplida' ? '' : `<div class="vigil-bar" aria-hidden="true">${seg}</div>`}
               </div></div>
@@ -540,7 +543,7 @@ export function openSocial(ctx, derived) {
         body.innerHTML = `
           <div class="card">
             <b>${esc(p.display_name)}</b> <span class="muted">@${esc(p.handle)}</span>
-            <div class="small" style="margin-top:6px">${classLabel(p.hero_class)} · ${esc(RANK_NAMES[p.rank] ?? p.rank)} · Poder ${Number(p.power).toLocaleString('es-MX')} · ${p.bosses_defeated} jefes</div>
+            <div class="small" style="margin-top:6px">${classLabel(p.hero_class)} · ${esc(rankLabel(p.rank, genderOf(p, true)) || p.rank)} · Poder ${Number(p.power).toLocaleString('es-MX')} · ${p.bosses_defeated} jefes</div>
           </div>
           <label class="field" for="me-vis">Quién ve mi perfil</label>
           <select class="input" style="width:100%" id="me-vis">
@@ -625,7 +628,7 @@ function chronicleCard(c, me) {
   const own = c.author === me;
   const comments = c.comments ?? [];
   return `<div class="card chronicle">
-    <div class="row"><div style="flex:1"><b>${esc(c.profiles?.display_name ?? 'Velador')}</b> <span class="small muted">${classLabel(c.hero_class)}</span>
+    <div class="row"><div style="flex:1"><b>${esc(c.profiles?.display_name ?? G.heroWord(genderOf(c.profiles)))}</b> <span class="small muted">${classLabel(c.hero_class, genderOf(c.profiles))}</span>
       <div class="small muted">${esc(new Date(`${c.fast_day}T12:00:00`).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }))}</div></div>
       <button class="btn" aria-label="Más opciones" data-more="${esc(c.id)}" data-author="${esc(c.author)}" data-own="${own ? 1 : 0}">⋯</button></div>
     ${c.title ? `<div class="epic" style="margin-top:8px;font-size:18px">${esc(c.title)}</div>` : ''}
@@ -645,7 +648,7 @@ function chronicleCard(c, me) {
 function friendRow(f) {
   const tree = G.TREE_STAGES[f.tree_stage ?? 0] ?? G.TREE_STAGES[0];
   return `<div class="card row"><div style="flex:1"><b>${esc(f.display_name)}</b> <span class="small muted">@${esc(f.handle)}</span>
-    <div class="small">${classLabel(f.hero_class)} · ${esc(RANK_NAMES[f.rank] ?? '')}</div></div>
+    <div class="small">${classLabel(f.hero_class, genderOf(f))} · ${esc(rankLabel(f.rank, genderOf(f)))}</div></div>
     <div class="small" style="text-align:right">Poder ${Number(f.power ?? 0).toLocaleString('es-MX')}<br><img class="tree-mini" src="${G.treeImage(tree, 256)}" alt="${esc(tree.name)}"> ${f.bosses_defeated ?? 0} jefes</div></div>`;
 }
 

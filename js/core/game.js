@@ -16,22 +16,38 @@ import { emptyMinigames, normalizeMinigames } from './minigames.js';
 export const CAP_HOURS = 16;
 export const EXCLUDED_FROM_HOURS = 48;
 
+// ---------- Gender (user rule 2026-12-12: titles follow the chosen sex, never «/a») ----------
+let GENDER = 'male';
+export function setGender(sex) {
+  GENDER = sex === 'female' ? 'female' : 'male';
+}
+export const currentGender = () => GENDER;
+const pick = (names, gender = GENDER) => (gender === 'female' ? names.female : names.male);
+// Adds a `name` that follows the current gender, plus `names` for explicit use.
+function gendered(obj, male, female = male) {
+  Object.defineProperty(obj, 'names', { value: { male, female }, enumerable: false });
+  Object.defineProperty(obj, 'name', { get: () => pick(obj.names), enumerable: true });
+  return obj;
+}
+// «Velador» / «Veladora»: what the app calls the player.
+export const heroWord = (gender = GENDER) => pick({ male: 'Velador', female: 'Veladora' }, gender);
+
 // ---------- Classes (§4) ----------
 // rates: points per hour for [0-12), [12-14), [14-16].
 export const CLASSES = {
-  brasas: { id: 'brasas', name: 'Tejedor/a de Brasas', short: 'Mago', resource: 'Maná', icon: '🔥', rates: [1.5, 2, 2], blurb: 'Gana más en las primeras horas. Cada ayuno cuenta mucho desde el día 1.', recommended: true },
-  alba: { id: 'alba', name: 'Escudo del Alba', short: 'Guerrero', resource: 'Fuerza', icon: '🛡️', rates: [1, 3, 3.5], blurb: 'Gana más entre 12 y 16 h. Recompensa llegar a la meta.' },
-  oraculo: { id: 'oraculo', name: 'Oráculo del Bosque', short: 'Sabio', resource: 'Sabiduría', icon: '🌿', rates: [1, 1.5, 1.5], blurb: 'Menos por hora, más por hábitos de salud.' },
-  cazador: { id: 'cazador', name: 'Cazador/a de Niebla', short: 'Explorador', resource: 'Temple', icon: '🏹', rates: [1, 2, 2.5], blurb: 'Bono por constancia: horario estable y días encadenados.' },
+  brasas: gendered({ id: 'brasas', short: 'Mago', resource: 'Maná', icon: '🔥', rates: [1.5, 2, 2], blurb: 'Gana más en las primeras horas. Cada ayuno cuenta mucho desde el día 1.', recommended: true }, 'Tejedor de Brasas', 'Tejedora de Brasas'),
+  alba: gendered({ id: 'alba', short: 'Guerrero', resource: 'Fuerza', icon: '🛡️', rates: [1, 3, 3.5], blurb: 'Gana más entre 12 y 16 h. Recompensa llegar a la meta.' }, 'Escudo del Alba'),
+  oraculo: gendered({ id: 'oraculo', short: 'Sabio', resource: 'Sabiduría', icon: '🌿', rates: [1, 1.5, 1.5], blurb: 'Menos por hora, más por hábitos de salud.' }, 'Oráculo del Bosque'),
+  cazador: gendered({ id: 'cazador', short: 'Explorador', resource: 'Temple', icon: '🏹', rates: [1, 2, 2.5], blurb: 'Bono por constancia: horario estable y días encadenados.' }, 'Cazador de Niebla', 'Cazadora de Niebla'),
 };
 
 export const MIXES = {
-  'alba+brasas': 'Espada de Brasa',
-  'brasas+oraculo': 'Archimago del Bosque',
-  'brasas+cazador': 'Arquero Arcano',
-  'alba+oraculo': 'Paladín del Roble',
-  'alba+cazador': 'Centinela de Hierro',
-  'cazador+oraculo': 'Druida de la Niebla',
+  'alba+brasas': { male: 'Espada de Brasa', female: 'Espada de Brasa' },
+  'brasas+oraculo': { male: 'Archimago del Bosque', female: 'Archimaga del Bosque' },
+  'brasas+cazador': { male: 'Arquero Arcano', female: 'Arquera Arcana' },
+  'alba+oraculo': { male: 'Paladín del Roble', female: 'Paladina del Roble' },
+  'alba+cazador': { male: 'Centinela de Hierro', female: 'Centinela de Hierro' },
+  'cazador+oraculo': { male: 'Druida de la Niebla', female: 'Druida de la Niebla' },
 };
 
 export function mixKey(a, b) {
@@ -39,22 +55,22 @@ export function mixKey(a, b) {
 }
 
 // A class spec is 'brasas' or 'brasas+alba' (dual class).
-export function classInfo(spec) {
+export function classInfo(spec, gender = GENDER) {
   const parts = String(spec).split('+').filter((p) => CLASSES[p]);
   if (parts.length === 2 && parts[0] !== parts[1]) {
     const [a, b] = parts.map((p) => CLASSES[p]);
     return {
       id: mixKey(a.id, b.id),
       parts: [a.id, b.id],
-      name: MIXES[mixKey(a.id, b.id)],
+      name: pick(MIXES[mixKey(a.id, b.id)], gender),
       resource: `${a.resource} y ${b.resource}`,
       icon: `${a.icon}${b.icon}`,
       rates: a.rates.map((r, i) => Math.max(r, b.rates[i]) * 0.9),
-      blurb: `Mezcla de ${a.name} y ${b.name}: la mejor curva de cada tramo, con un 10 % menos.`,
+      blurb: `Mezcla de ${pick(a.names, gender)} y ${pick(b.names, gender)}: la mejor curva de cada tramo, con un 10 % menos.`,
     };
   }
   const c = CLASSES[parts[0]] ?? CLASSES.brasas;
-  return { ...c, parts: [c.id] };
+  return { ...c, name: pick(c.names, gender), parts: [c.id] };
 }
 
 // Resource points for `hours` of fasting with the given class (capped at 16 h).
@@ -76,11 +92,12 @@ export const gameHours = (fast) => Math.min((fast.end - fast.start) / HOUR, CAP_
 
 // ---------- Ranks (§6.2, §6.3) ----------
 export const RANKS = [
-  { id: 'aprendiz', name: 'Aprendiz', goal: 12, factor: 1.5, act: 0 },
-  { id: 'escudero', name: 'Escudero/a', goal: 14, factor: 1.2, act: 1 },
-  { id: 'caballero', name: 'Caballero/a de la Vela', goal: 16, factor: 1.0, act: 2 },
+  gendered({ id: 'aprendiz', goal: 12, factor: 1.5, act: 0 }, 'Aprendiz'),
+  gendered({ id: 'escudero', goal: 14, factor: 1.2, act: 1 }, 'Escudero', 'Escudera'),
+  gendered({ id: 'caballero', goal: 16, factor: 1.0, act: 2 }, 'Caballero de la Vela', 'Dama de la Vela'),
 ];
 export const rankInfo = (id) => RANKS.find((r) => r.id === id) ?? RANKS[0];
+export const rankName = (id, gender = GENDER) => pick(rankInfo(id).names, gender);
 
 export const READY_CHECK = [
   'Sin mareos ni palpitaciones.',
@@ -455,7 +472,7 @@ export function rankOffer(game, history, now = Date.now()) {
 // ---------- Transitions ----------
 export function setClass(game, spec, now = Date.now()) {
   if (!canChangeClass(game, now)) throw new Error('Puedes cambiar de clase una vez por semana.');
-  if (spec.includes('+') && !canMix(game, now)) throw new Error('La clase doble se desbloquea al llegar a Escudero/a.');
+  if (spec.includes('+') && !canMix(game, now)) throw new Error(`La clase doble se desbloquea al llegar a ${rankInfo('escudero').name}.`);
   return { ...game, classHistory: [...game.classHistory, { at: now, value: classInfo(spec).id }] };
 }
 export function setRank(game, rankId, now = Date.now()) {
