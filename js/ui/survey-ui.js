@@ -3,6 +3,7 @@ import { SEX, GOALS, EXPERIENCE, HEALTH_FLAGS, LIMITS, bmi, evaluate } from '../
 import { resolveProtocol } from '../core/protocols.js';
 import * as safety from '../content/safety.js';
 import { CLASSES, resourceFor, heroWord } from '../core/game.js';
+import { hydrateRive, pruneRive } from './rive.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -14,7 +15,7 @@ const STEPS = [
   {
     id: 'intro',
     render: () => `
-      <div class="sv-hero">⏳</div>
+      <div class="sv-hero sv-logo rive-slot" data-rive="logo" data-size="160"><img src="img/logo/logo-256.jpg" width="160" height="160" alt="Fastheim"></div>
       <h1>Hagamos tu plan</h1>
       <p class="muted">Siete pasos rápidos para sugerirte cómo empezar y avisarte si conviene hablar antes con tu médico.</p>
       <p class="muted small">${esc(safety.DISCLAIMER)} Tus respuestas se quedan solo en este dispositivo.</p>`,
@@ -74,7 +75,7 @@ const STEPS = [
   },
   {
     id: 'health',
-    title: '¿Alguna aplica a ti?',
+    title: '¿Te aplica alguna de estas?',
     render: (p) => {
       const list = HEALTH_FLAGS.filter((f) => !f.femaleOnly || p.sex === 'female');
       return `<p class="muted small" style="margin-top:0">Marca todas las que apliquen.</p>
@@ -180,6 +181,8 @@ export function runSurvey({ initial = {}, dismissable = false, onDone }) {
     const body = root.querySelector('.sv-step');
     const next = root.querySelector('#sv-next');
     step.mount?.(body, (on) => (next.disabled = !on));
+    pruneRive();
+    hydrateRive(root);
     root.querySelector('#sv-back')?.addEventListener('click', () => {
       if (step.read) profile = { ...profile, ...step.read(body) };
       i -= 1;

@@ -1,1 +1,30 @@
-{}
+{
+  "alba": {
+    "src": "rive/alba.riv",
+    "stateMachine": "Main"
+  },
+  "brasas": {
+    "src": "rive/brasas.riv",
+    "stateMachine": "Main"
+  },
+  "oraculo": {
+    "src": "rive/oraculo.riv",
+    "stateMachine": "Main"
+  },
+  "cazador": {
+    "src": "rive/cazador.riv",
+    "stateMachine": "Main"
+  },
+  "arbol": {
+    "src": "rive/arbol.riv",
+    "stateMachine": "Main"
+  },
+  "yelmo": {
+    "src": "rive/yelmo.riv",
+    "stateMachine": "State Machine 1"
+  },
+  "logo": {
+    "src": "rive/logo.riv",
+    "stateMachine": "State Machine 1"
+  }
+}

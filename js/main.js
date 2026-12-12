@@ -186,7 +186,8 @@ function viewTimer() {
   return `
   <section class="view">
     <header class="topbar">
-      <div>
+      <div class="brand-logo rive-slot" data-rive="logo" data-size="44" aria-hidden="true"><img src="img/logo/logo-96.jpg" width="44" height="44" alt=""></div>
+      <div class="topbar-title">
         <h1>${a ? 'Ayunando' : 'Hoy'}</h1>
         <div class="sub">${esc(cap(formatDay(now)))}</div>
       </div>

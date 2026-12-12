@@ -1,8 +1,9 @@
-// Rive integration points for animated characters (4 classes + the Order's knight).
+// Rive integration points for animated characters (4 classes + the Order's knight) and the Tree.
 // Contract: docs/rive/README.md. Until a .riv is listed in docs/rive/manifest.json,
 // containers keep their fallback art (emoji or PNG) and nothing is downloaded.
 //
 // Markup: <div class="rive-slot" data-rive="knight">fallback</div>
+//         <div class="rive-slot" data-rive="arbol" data-rive-etapa="2">fallback</div>
 // Events: riveFire('knight', 'victory'), riveSet('brasas', 'fasting', true)
 
 import { reduceMotion } from './motion.js';
@@ -71,6 +72,7 @@ export async function hydrateRive(root) {
         entry.rive.resizeDrawingSurfaceToCanvas();
         for (const i of entry.rive.stateMachineInputs(spec.stateMachine ?? 'Main') ?? []) entry.inputs[i.name] = i;
         if (el.dataset.riveFasting !== undefined) riveSetOn(entry, 'fasting', el.dataset.riveFasting === 'true');
+        if (el.dataset.riveEtapa !== undefined) riveSetOn(entry, 'etapa', Number(el.dataset.riveEtapa));
         el.dataset.riveLive = '1';
         el.replaceChildren(canvas);
       },

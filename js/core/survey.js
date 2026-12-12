@@ -24,9 +24,9 @@ export const EXPERIENCE = {
 export const HEALTH_FLAGS = [
   { id: 'pregnant', level: 'stop', text: 'Embarazo o lactancia', femaleOnly: true },
   { id: 'ed', level: 'stop', text: 'Antecedentes de trastorno de la conducta alimentaria' },
-  { id: 'frail', level: 'stop', text: 'Adulto mayor frágil o con sarcopenia' },
+  { id: 'frail', level: 'stop', text: 'Edad avanzada con fragilidad o con sarcopenia' },
   { id: 'dm1', level: 'doctor', text: 'Diabetes tipo 1' },
-  { id: 'dm2meds', level: 'doctor', text: 'Diabetes tipo 2 con insulina, sulfonilureas o inhibidores SGLT2' },
+  { id: 'dm2meds', level: 'doctor', text: 'Diabetes tipo 2 tratada con insulina, sulfonilureas o inhibidores de SGLT2' },
   { id: 'kidneyLiver', level: 'doctor', text: 'Enfermedad renal o hepática avanzada' },
   { id: 'gout', level: 'doctor', text: 'Gota activa' },
   { id: 'gallstones', level: 'doctor', text: 'Cálculos biliares con síntomas' },
@@ -66,7 +66,7 @@ export function evaluate(p) {
   const flags = HEALTH_FLAGS.filter((f) => (p.flags ?? []).includes(f.id));
   const value = bmi(p.heightCm, p.weightKg);
   const reasons = [];
-  if (Number(p.age) < 18) reasons.push({ level: 'stop', text: 'Menores de 18 años' });
+  if (Number(p.age) < 18) reasons.push({ level: 'stop', text: 'Tener menos de 18 años' });
   if (value !== null && value < 18.5) reasons.push({ level: 'stop', text: 'Bajo peso (IMC menor de 18.5)' });
   for (const f of flags) reasons.push({ level: f.level, text: f.text });
 

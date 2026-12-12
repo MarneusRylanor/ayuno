@@ -1,5 +1,5 @@
 // Offline-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'fastheim-v18';
+const VERSION = 'fastheim-v19';
 const ASSETS = [
   './',
   'index.html',
@@ -23,6 +23,7 @@ const ASSETS = [
   'js/ui/rive.js',
   'rive/manifest.json',
   'js/core/guardian.js',
+  'img/logo/logo-96.jpg',
   'img/guardian/knight-336.png',
   'img/guardian/knight-224.png',
   'img/tree/tree-0-semilla-512.jpg',

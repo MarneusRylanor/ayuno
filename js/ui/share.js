@@ -166,7 +166,7 @@ export function shareSheet(ctx, derived, { kind = null } = {}) {
     <label class="field" for="sh-cap">Frase</label>
     <select class="input" id="sh-cap" style="width:100%">${CAPTIONS.map((t) => `<option>${esc(t)}</option>`).join('')}<option value="">Sin frase</option><option value="__own">Escribir la mía…</option></select>
     <input class="input" id="sh-own" maxlength="80" placeholder="Tu frase (sin peso ni horas)" style="width:100%;margin-top:8px;display:none">
-    <p class="muted small">Las tarjetas nunca muestran tu peso ni horas de más de 16 h.</p>
+    <p class="muted small">Las tarjetas nunca muestran tu peso ni ayunos de más de 16 h.</p>
     <div class="actions"><button class="cta start" id="sh-go">Compartir</button><button class="btn" data-close>Cerrar</button></div>`,
     {
       onMount(sheet) {
@@ -203,7 +203,7 @@ export function shareSheet(ctx, derived, { kind = null } = {}) {
           draw();
         });
         sheet.querySelector('#sh-go').addEventListener('click', () => {
-          if (!isSafeCardText(caption)) return ctx.toast('La frase no puede incluir peso, medidas, horas de más de 16 ni temas de salud.');
+          if (!isSafeCardText(caption)) return ctx.toast('La frase no puede incluir peso, medidas, ayunos de más de 16 h ni temas de salud.');
           shareCanvas(canvas, `ayuno-${card.kind}`, ctx.toast);
         });
         draw();

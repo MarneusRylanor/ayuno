@@ -74,9 +74,9 @@ export const MESSAGES = {
   limite_dia: 'Ya publicaste 3 ayunos este día.',
   limite_animos: 'Llegaste al límite de ánimos de hoy.',
   limite_comentarios: 'Llegaste al límite de comentarios de hoy.',
-  animo_propio: 'No puedes darte ánimo tú.',
+  animo_propio: 'No puedes darte ánimos a ti.',
   sin_vela: 'Esa vela ya no está encendida.',
-  cuenta_suspendida: 'Tu cuenta está suspendida por romper las reglas de El Gran Consejo. Puedes leer, pero no publicar.',
+  cuenta_suspendida: 'Tu cuenta está suspendida por romper las reglas del Gran Consejo. Puedes leer, pero no publicar.',
   ya_reportado: 'Ya reportaste esto. Gracias.',
   reporte_propio: 'No puedes reportar lo tuyo. Puedes borrarlo.',
   limite_reportes: 'Llegaste al límite de reportes de hoy.',
@@ -92,7 +92,7 @@ export const MESSAGES = {
   no_miembro: 'No eres parte de ese gremio.',
   sin_perfil: 'Primero crea tu perfil.',
   sin_sesion: 'Tu sesión terminó. Entra de nuevo.',
-  bloqueo_propio: 'No puedes bloquearte tú.',
+  bloqueo_propio: 'No puedes bloquear tu propia cuenta.',
   handle_tomado: 'Ese nombre de usuario ya está en uso.',
   red: 'Sin conexión. Inténtalo más tarde.',
   desconocido: 'Algo salió mal. Inténtalo más tarde.',
@@ -117,7 +117,7 @@ export function toSocialError(status, body) {
 
 // «Leyenda de la Vela» label for a row of legend_board.
 export function legendLabel(row) {
-  if (!row || !row.days) return 'Aún sin días cumplidos en 4 semanas';
+  if (!row || !row.days) return 'Aún no hay días cumplidos en las últimas 4 semanas';
   const d = row.days === 1 ? '1 día cumplido' : `${row.days} días cumplidos`;
   return row.is_legend ? `Leyenda de la Vela · ${d}` : d;
 }

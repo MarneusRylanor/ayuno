@@ -100,10 +100,10 @@ export const rankInfo = (id) => RANKS.find((r) => r.id === id) ?? RANKS[0];
 export const rankName = (id, gender = GENDER) => pick(rankInfo(id).names, gender);
 
 export const READY_CHECK = [
-  'Sin mareos ni palpitaciones.',
+  'No tengo mareos ni palpitaciones.',
   'Duermo bien.',
-  'El entrenamiento no ha caído.',
-  'Sin atracones al abrir la ventana.',
+  'Mi entrenamiento no ha bajado.',
+  'No tengo atracones al abrir la ventana.',
   'No me obsesiono con la comida.',
 ];
 
@@ -169,7 +169,7 @@ export const ACTS = [
     name: 'Acto III: La Ciudadela de Niebla',
     bosses: [
       { id: 'sirvaeth', name: 'Sirvaeth, la Sierpe del Foso', icon: '🐍', story: 'Primer jefe en 16 h.', fasts: 4 },
-      { id: 'heraldo', name: 'El Heraldo de las Mil Campanas', icon: '🔔', story: 'Confunde con ruido.', fasts: 4 },
+      { id: 'heraldo', name: 'El Heraldo de las Mil Campanas', icon: '🔔', story: 'Confunde a todos con su ruido.', fasts: 4 },
       { id: 'mordain', name: 'Mordaín, Señor de la Niebla', icon: '🌫️', story: 'Cierre del primer ciclo.', fasts: 5 },
     ],
   },

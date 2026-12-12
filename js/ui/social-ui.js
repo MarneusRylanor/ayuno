@@ -181,9 +181,9 @@ export function openSocial(ctx, derived) {
           <p class="muted">Comparte la historia de tu personaje con amigos y gremios. Aquí nadie compite por horas: solo cuenta la constancia.</p>
           <div class="card soc-safety">
             <b>Antes de entrar</b>
-            <p class="small" style="margin:6px 0">No ayunes sin tu médico si te aplica algo de esto:</p>
+            <p class="small" style="margin:6px 0">No ayunes sin supervisión de tu médico si estás en alguno de estos casos:</p>
             <ul class="small">${[...safety.NOT_RECOMMENDED, ...safety.MEDICAL_SUPERVISION].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-            <p class="small" style="margin:6px 0"><b>Detente ya</b> si tienes: ${esc(safety.STOP_NOW.join('; ').toLowerCase())}. ${esc(safety.STOP_NOW_ACTION)}</p>
+            <p class="small" style="margin:6px 0"><b>Detente ya</b> si notas: ${esc(safety.STOP_NOW.join('; ').toLowerCase())}. ${esc(safety.STOP_NOW_ACTION)}</p>
           </div>
           <div class="card small">
             <b>Tu privacidad</b>
@@ -231,7 +231,7 @@ export function openSocial(ctx, derived) {
           run(async () => {
             const h = R.cleanHandle(handle.value);
             const name = root.querySelector('#soc-name').value.trim();
-            if (!R.HANDLE_RE.test(h) || !name) throw new Error('Escribe un nombre y un usuario válido.');
+            if (!R.HANDLE_RE.test(h) || !name) throw new Error('Escribe un nombre y un usuario válidos.');
             const rows = await getApi().createProfile({
               handle: h,
               displayName: name,
@@ -321,7 +321,7 @@ export function openSocial(ctx, derived) {
           b.addEventListener('click', () =>
             run(async () => {
               await getApi().report({ ...target, reason: b.dataset.reason });
-              ctx.toast('Gracias. Moderación lo revisará.');
+              ctx.toast('Gracias. El equipo de moderación lo revisará.');
               await renderMain();
             }),
           ),
@@ -349,7 +349,7 @@ export function openSocial(ctx, derived) {
         body.querySelector('#m-block')?.addEventListener('click', () =>
           run(async () => {
             await getApi().block(author);
-            ctx.toast('Listo: ya no verán nada uno del otro.');
+            ctx.toast('Listo: ya no verán nada el uno del otro.');
             await renderMain();
           }),
         );
@@ -518,7 +518,7 @@ export function openSocial(ctx, derived) {
           ${friends.length ? friends.map(friendRow).join('') : '<div class="empty">Comparte tu código para sumar amigos.</div>'}
           ${outgoing.length ? `<div class="section-title">Enviadas</div>${outgoing.map((f) => `<div class="card small">@${esc(f.handle)} · pendiente</div>`).join('')}` : ''}`;
         body.querySelector('#f-share').addEventListener('click', () =>
-          shareText(`Únete a El Gran Consejo de Fastheim. Mi código de amistad: ${ui.profile.friend_code}`),
+          shareText(`Únete al Gran Consejo de Fastheim. Mi código de amistad: ${ui.profile.friend_code}`),
         );
         body.querySelector('#f-add').addEventListener('click', () =>
           run(async () => {
@@ -715,7 +715,7 @@ function visibilityOptions(selected) {
 }
 
 function rulesBlock(open = false) {
-  return `<details class="card small soc-rules" ${open ? 'open' : ''}><summary><b>Reglas de El Gran Consejo</b></summary>
+  return `<details class="card small soc-rules" ${open ? 'open' : ''}><summary><b>Reglas del Gran Consejo</b></summary>
     <ol>${R.COMMUNITY_RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ol>
     <p class="muted" style="margin:6px 0 0">${esc(R.RULES_CONSEQUENCES)}</p></details>`;
 }

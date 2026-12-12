@@ -6,7 +6,7 @@ export const BREAKS = [
     level: 'ok',
     title: 'Permitido',
     items: [
-      { name: 'Agua, mineral o con gas', label: 'REGLA DE ENSAYO' },
+      { name: 'Agua natural, mineral o con gas', label: 'REGLA DE ENSAYO' },
       { name: 'Café solo', label: 'MEDIDO', note: 'Una taza no cambia la glucosa en ayunas.' },
       { name: 'Té e infusiones sin nada', label: 'REGLA DE ENSAYO' },
       { name: 'Sal', label: 'SIN ESTUDIO DIRECTO', note: 'No aporta energía.' },
@@ -27,11 +27,11 @@ export const BREAKS = [
     title: 'Interrumpe',
     items: [
       { name: 'Cualquier alimento', label: 'MEDIDO' },
-      { name: 'Leche, crema o bebida vegetal en el café', label: 'SIN ESTUDIO DIRECTO', note: 'Aporta calorías; nadie midió cantidades pequeñas.' },
+      { name: 'Leche, crema o bebida vegetal en el café', label: 'SIN ESTUDIO DIRECTO', note: 'Aporta calorías; nadie ha medido el efecto de cantidades pequeñas.' },
       { name: 'Café con mantequilla o aceite MCT', label: 'MEDIDO', note: 'Un batido alto en grasa baja las cetonas y sube la insulina.' },
       { name: 'Caldo de huesos', label: 'SIN ESTUDIO DIRECTO' },
       { name: 'Proteína, BCAA o colágeno', label: 'SIN ESTUDIO DIRECTO' },
-      { name: 'Jugos, refrescos con azúcar, bebidas deportivas', label: 'MEDIDO' },
+      { name: 'Jugos, refrescos con azúcar o bebidas deportivas', label: 'MEDIDO' },
       { name: 'Alcohol', label: 'MEDIDO' },
     ],
   },
@@ -52,7 +52,7 @@ export const MOTIVATION = [
   'Escucha a tu cuerpo: parar también es una buena decisión.',
   'Agua cerca, mente tranquila.',
   'Un ayuno a la vez.',
-  'Lo que repites, se vuelve fácil.',
+  'Lo que repites se vuelve fácil.',
   'Tu ritmo es el correcto.',
   'Hoy eliges tú.',
 ];

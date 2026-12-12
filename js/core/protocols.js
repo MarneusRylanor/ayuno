@@ -32,7 +32,7 @@ export const PROTOCOLS = [
     name: '18:6',
     fastHours: 18,
     level: 'Intermedio',
-    description: 'Poca evidencia propia; cuida llegar a tu proteína.',
+    description: 'Poca evidencia propia; procura llegar a tu meta de proteína.',
   },
   {
     id: '20-4',
@@ -60,7 +60,7 @@ export const PROTOCOLS = [
     name: '36 h',
     fastHours: 36,
     level: 'Avanzado',
-    description: 'Ayuno largo. Sin ejercicio intenso y con agua y sal.',
+    description: 'Ayuno largo: evita el ejercicio intenso y toma agua y sal.',
   },
   {
     id: '48h',

@@ -67,7 +67,7 @@ export function viewRealm(state, d, now = Date.now()) {
 
     ${
       d.rankOffer
-        ? `<button class="card rank-offer" id="rank-offer"><div class="ro-i">⚔️</div><div><b>Listo para ${esc(d.rankOffer.name)}</b><div class="small muted">Meta de ${d.rankOffer.goal} h. Antes, un chequeo rápido.</div></div></button>`
+        ? `<button class="card rank-offer" id="rank-offer"><div class="ro-i rank-helm rive-slot" data-rive="yelmo" data-size="48"><img src="img/rank/yelmo-128.jpg" width="48" height="48" alt=""></div><div><b>Listo para ${esc(d.rankOffer.name)}</b><div class="small muted">Meta de ${d.rankOffer.goal} h. Antes, un chequeo rápido.</div></div></button>`
         : ''
     }
 
@@ -122,7 +122,7 @@ export function viewRealm(state, d, now = Date.now()) {
     <div class="section-title">El Árbol de la Vela</div>
     <div class="card tree-card">
       ${orderBanner()}
-      <div class="tree-art"><img src="${G.treeImage(tree)}" width="240" height="240" alt="${esc(tree.name)}" decoding="async"></div>
+      <div class="tree-art rive-slot" data-rive="arbol" data-size="240" data-rive-etapa="${Math.max(0, G.TREE_STAGES.findIndex((t) => t.name === tree.name))}"><img src="${G.treeImage(tree)}" width="240" height="240" alt="${esc(tree.name)}" decoding="async"></div>
       <div class="epic tree-name">${esc(tree.name)}</div>
       <div class="small muted">${esc(treeProgress)}</div>
       ${
@@ -208,7 +208,8 @@ export function rankSheet(ctx) {
   const current = G.currentRank(state.game);
   const idx = G.RANKS.findIndex((r) => r.id === current);
   openSheet(
-    `<h2 class="epic">Rango</h2>
+    `<div class="rank-helm rank-helm-lg rive-slot" data-rive="yelmo" data-size="120"><img src="img/rank/yelmo-256.jpg" width="120" height="120" alt="Yelmo del Guardián"></div>
+    <h2 class="epic">Rango</h2>
     <p class="muted small">Subir requiere un chequeo y nunca es automático. Bajar es libre: quedarte o bajar también es victoria.</p>
     <div class="class-list">${G.RANKS.map(
       (r, i) => `<button class="class-opt ${r.id === current ? 'sel' : ''}" data-rank="${r.id}" ${i < idx ? '' : 'disabled'}>
