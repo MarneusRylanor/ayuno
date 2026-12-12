@@ -122,7 +122,7 @@ export function viewRealm(state, d, now = Date.now()) {
     <div class="section-title">El Árbol de la Vela</div>
     <div class="card tree-card">
       ${orderBanner()}
-      <div class="tree-art">${tree.icon}</div>
+      <div class="tree-art"><img src="${G.treeImage(tree)}" width="240" height="240" alt="${esc(tree.name)}" decoding="async"></div>
       <div class="epic tree-name">${esc(tree.name)}</div>
       <div class="small muted">${esc(treeProgress)}</div>
       ${

@@ -203,12 +203,17 @@ export function lootFor(bossId, ws) {
 }
 
 export const TREE_STAGES = [
-  { min: 0, name: 'Semilla', icon: '🌰' },
-  { min: 1, name: 'Brote', icon: '🌱' },
-  { min: 3, name: 'Árbol joven', icon: '🌿' },
-  { min: 6, name: 'Roble de la Vela', icon: '🌳' },
-  { min: 10, name: 'Árbol Ancestral', icon: '🌲' },
+  { min: 0, name: 'Semilla', slug: 'semilla', icon: '🌰' },
+  { min: 1, name: 'Brote', slug: 'brote', icon: '🌱' },
+  { min: 3, name: 'Árbol joven', slug: 'arbol-joven', icon: '🌿' },
+  { min: 6, name: 'Roble de la Vela', slug: 'roble-de-la-vela', icon: '🌳' },
+  { min: 10, name: 'Árbol Ancestral', slug: 'arbol-ancestral', icon: '🌲' },
 ];
+// Stage art (docs/img/tree/README.md). size: 512 or 256.
+export function treeImage(stage, size = 512) {
+  const i = Math.max(0, TREE_STAGES.findIndex((t) => t.name === stage.name));
+  return `img/tree/tree-${i}-${TREE_STAGES[i].slug}-${size}.jpg`;
+}
 export function treeStage(defeated) {
   let s = TREE_STAGES[0];
   for (const t of TREE_STAGES) if (defeated >= t.min) s = t;

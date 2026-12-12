@@ -360,7 +360,7 @@ export function openSocial(ctx, derived) {
               const me = g.guild_members?.find((m) => m.user_id === a.client.userId);
               const tree = G.treeStage(g.tree_points);
               return `<div class="card guild">
-                <div class="row"><div style="flex:1"><b class="epic">${esc(g.name)}</b><div class="small muted">${g.guild_members?.length ?? 1}/12 · Árbol del gremio: ${tree.icon} ${esc(tree.name)}</div></div></div>
+                <div class="row"><div style="flex:1"><b class="epic">${esc(g.name)}</b><div class="small muted">${g.guild_members?.length ?? 1}/12 · Árbol del gremio: <img class="tree-mini" src="${G.treeImage(tree, 256)}" alt=""> ${esc(tree.name)}</div></div></div>
                 <div class="section-title">Jefe de la semana</div>
                 ${p.maxHp
                   ? `<div class="row"><span style="font-size:28px">${boss.icon}</span><div style="flex:1"><b>${esc(boss.name)}</b>${p.defeated ? '<div class="small" style="color:var(--mint)">¡Vencido! Sus restos alimentan el Árbol del gremio.</div>' : ''}</div></div>${hpBar(p.left, p.maxHp)}`
@@ -523,7 +523,7 @@ function friendRow(f) {
   const tree = G.TREE_STAGES[f.tree_stage ?? 0] ?? G.TREE_STAGES[0];
   return `<div class="card row"><div style="flex:1"><b>${esc(f.display_name)}</b> <span class="small muted">@${esc(f.handle)}</span>
     <div class="small">${classLabel(f.hero_class)} · ${esc(RANK_NAMES[f.rank] ?? '')}</div></div>
-    <div class="small" style="text-align:right">Poder ${Number(f.power ?? 0).toLocaleString('es-MX')}<br>${tree.icon} ${f.bosses_defeated ?? 0} jefes</div></div>`;
+    <div class="small" style="text-align:right">Poder ${Number(f.power ?? 0).toLocaleString('es-MX')}<br><img class="tree-mini" src="${G.treeImage(tree, 256)}" alt="${esc(tree.name)}"> ${f.bosses_defeated ?? 0} jefes</div></div>`;
 }
 
 function legendList(rows) {

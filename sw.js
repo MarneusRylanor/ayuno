@@ -1,5 +1,5 @@
 // Offline-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'fastheim-v11';
+const VERSION = 'fastheim-v12';
 const ASSETS = [
   './',
   'index.html',
@@ -22,6 +22,16 @@ const ASSETS = [
   'js/core/guardian.js',
   'img/guardian/knight-336.png',
   'img/guardian/knight-224.png',
+  'img/tree/tree-0-semilla-512.jpg',
+  'img/tree/tree-0-semilla-256.jpg',
+  'img/tree/tree-1-brote-512.jpg',
+  'img/tree/tree-1-brote-256.jpg',
+  'img/tree/tree-2-arbol-joven-512.jpg',
+  'img/tree/tree-2-arbol-joven-256.jpg',
+  'img/tree/tree-3-roble-de-la-vela-512.jpg',
+  'img/tree/tree-3-roble-de-la-vela-256.jpg',
+  'img/tree/tree-4-arbol-ancestral-512.jpg',
+  'img/tree/tree-4-arbol-ancestral-256.jpg',
   'js/ui/share.js',
   'js/core/cards.js',
   'js/core/minigames.js',
