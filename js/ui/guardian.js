@@ -21,7 +21,7 @@ export function knightImg(size = 112) {
 export function guardianBlock(moment, seed, vars = {}) {
   const { text, member } = pickLine(moment, seed, vars);
   return `<div class="guardian" data-moment="${esc(moment)}">
-    <div class="g-portrait">${knightImg(140)}<div class="g-seal" aria-hidden="true">${knightCrestSeal(member.crest)}</div></div>
+    <div class="g-portrait"><div class="rive-slot" data-rive="knight" data-size="140">${knightImg(140)}</div><div class="g-seal" aria-hidden="true">${knightCrestSeal(member.crest)}</div></div>
     <div class="g-title epic">${esc(member.title)}</div>
     <div class="g-seat">${esc(member.seat)} · ${esc(ORDER.council)}</div>
     <blockquote class="g-line">«${esc(text)}»</blockquote>

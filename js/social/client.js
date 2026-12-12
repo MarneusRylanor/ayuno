@@ -181,6 +181,13 @@ export function socialApi(client) {
     rotateGuildCode: (id) => client.rpc('rotate_guild_code', { p_guild: id }),
     guildWeek: (id) => client.rpc('guild_week', { p_guild: id }),
     legend: (guildId = null) => client.rpc('legend_board', { p_guild: guildId }),
+    lightVigil: (startMs, goalHours) =>
+      client.rpc('light_vigil', { p_started_at: new Date(startMs).toISOString(), p_goal_hours: goalHours }),
+    endVigil: (completed) => client.rpc('end_vigil', { p_completed: Boolean(completed) }),
+    vigils: () => client.rpc('council_vigils'),
+    sendEmber: (to, kind) => client.rpc('send_ember', { p_to: to, p_kind: kind }),
+    myEmbers: () => client.rpc('my_embers'),
+    markEmbersSeen: () => client.rpc('mark_embers_seen'),
     deleteAccount: async () => {
       await client.rpc('delete_my_account');
       await client.signOut();

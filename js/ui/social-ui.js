@@ -39,6 +39,29 @@ export async function handleAuthRedirect() {
   }
 }
 
+// «Velas encendidas»: tell the server when a fast starts or ends (only if signed in; the server
+// ignores it unless the person turned sharing on). Call after every state change; cheap when nothing changed.
+const VIGIL_KEY = 'ayuno.social.vigil.v1';
+let vigilBusy = false;
+export async function syncVigil(active) {
+  const a = getApi();
+  if (!a?.client.isSignedIn() || vigilBusy) return;
+  const key = R.vigilKey(active);
+  const prev = localStorage.getItem(VIGIL_KEY) ?? '';
+  if (key === prev) return;
+  vigilBusy = true;
+  try {
+    if (active) await a.lightVigil(active.start, active.targetHours);
+    else await a.endVigil(R.vigilEndedCompleted(prev));
+    localStorage.setItem(VIGIL_KEY, key);
+  } catch {
+    /* retried on the next change or app start */
+  } finally {
+    vigilBusy = false;
+  }
+}
+const resetVigilSync = () => localStorage.removeItem(VIGIL_KEY);
+
 function prefs() {
   try {
     return { visibility: 'friends', ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') };
@@ -105,6 +128,7 @@ export function openSocial(ctx, derived) {
         }
         if (!ui.profile) return renderCreateProfile();
         await syncGame(a);
+        syncVigil(ctx.state?.active);
         return renderMain();
       }
 
@@ -217,12 +241,14 @@ export function openSocial(ctx, derived) {
 
       // ---- Main tabs ----
       async function renderMain() {
-        const tabs = { feed: 'Muro', friends: 'Amigos', guilds: 'Gremios', me: 'Perfil' };
+        const tabs = { feed: 'Muro', vigils: 'Velas', friends: 'Amigos', guilds: 'Gremios', me: 'Perfil' };
         show(`<div class="soc-head"><h2>Consejo de la Vela</h2><span class="chip">${classLabel(ui.profile.hero_class)}</span></div>
           <div class="seg soc-tabs" role="tablist">${Object.entries(tabs)
             .map(([k, v]) => `<button role="tab" class="btn ${ui.tab === k ? 'primary' : ''}" data-tab="${k}" aria-selected="${ui.tab === k}">${v}</button>`)
             .join('')}</div>
+          <div id="soc-embers"></div>
           <div id="soc-body"><p class="muted">Cargando…</p></div>`);
+        showEmbers(root.querySelector('#soc-embers'));
         root.querySelectorAll('[data-tab]').forEach((b) =>
           b.addEventListener('click', () => {
             ui.tab = b.dataset.tab;
@@ -232,6 +258,7 @@ export function openSocial(ctx, derived) {
         const body = root.querySelector('#soc-body');
         try {
           if (ui.tab === 'feed') await renderFeed(body);
+          else if (ui.tab === 'vigils') await renderVigils(body);
           else if (ui.tab === 'friends') await renderFriends(body);
           else if (ui.tab === 'guilds') await renderGuilds(body);
           else renderMe(body);
@@ -304,6 +331,89 @@ export function openSocial(ctx, derived) {
             ctx.toast('Bloqueado. Ya no verán nada del otro.');
             await renderMain();
           }),
+        );
+      }
+
+      // Brasas received since last time: shown once, then marked as seen.
+      async function showEmbers(box) {
+        if (!box) return;
+        try {
+          const rows = await getApi().myEmbers();
+          if (!rows?.length) return;
+          box.innerHTML = `<div class="card soc-embers">${rows
+            .slice(0, 5)
+            .map((e) => {
+              const m = R.EMBERS[e.kind] ?? R.EMBERS[0];
+              return `<div class="row"><span style="font-size:22px">${m.icon}</span><div style="flex:1"><b>${esc(e.display_name)}</b> te manda una brasa<div class="small">${esc(m.text)}</div></div></div>`;
+            })
+            .join('')}${rows.length > 5 ? `<div class="small muted">y ${rows.length - 5} más</div>` : ''}</div>`;
+          await getApi().markEmbersSeen();
+        } catch {
+          /* not critical */
+        }
+      }
+
+      async function renderVigils(body) {
+        const a = getApi();
+        const p = ui.profile;
+        const mine = ctx.state?.active;
+        if (!p.share_vigil || p.visibility !== 'friends') {
+          body.innerHTML = `
+            <div class="card">
+              <b>🕯️ Velas encendidas</b>
+              <p class="small" style="margin:6px 0">Tus amigos y tu gremio verán cuándo tienes la vela encendida y qué tan cerca vas de tu propia meta, para mandarte brasas de ánimo. Nunca ven tu hora de inicio ni tus horas.</p>
+              <p class="small muted" style="margin:6px 0">Si rompes el ayuno antes, tu vela solo se apaga: nadie ve que no llegaste. Las guardias de 48 h o más nunca se muestran.</p>
+              ${p.visibility !== 'friends' ? '<p class="small">Tu perfil está en «Solo yo». Cámbialo en Perfil para compartir tu vela.</p>' : '<button class="btn primary block" id="v-on">Compartir mi vela</button>'}
+            </div>
+            <div id="v-list"></div>`;
+          body.querySelector('#v-on')?.addEventListener('click', () =>
+            run(async () => {
+              const rows = await a.updateProfile({ share_vigil: true });
+              if (rows?.[0]) ui.profile = rows[0];
+              resetVigilSync();
+              await syncVigil(ctx.state?.active);
+              ctx.toast('Tu vela ya se ve en tu Consejo.');
+              await renderMain();
+            }),
+          );
+        } else {
+          body.innerHTML = `<div class="card small">${mine ? '🕯️ Tu vela está encendida: tu Consejo la ve.' : 'Tu vela está apagada. Cuando empieces un ayuno, tu Consejo lo verá.'}</div><div id="v-list"></div>`;
+        }
+        const rows = await a.vigils();
+        const list = body.querySelector('#v-list');
+        const lit = rows.filter((r) => r.state !== 'cumplida');
+        const done = rows.filter((r) => r.state === 'cumplida');
+        const row = (r) => {
+          const seg = [25, 50, 75, 100].map((t) => `<i class="${Number(r.progress) >= t ? 'on' : ''}"></i>`).join('');
+          const opts = R.embersFor(r.state);
+          return `<div class="card vigil ${r.state}">
+            <div class="row"><span class="vigil-flame">${r.state === 'cumplida' ? '🍲' : '🕯️'}</span>
+              <div style="flex:1"><b>${esc(r.display_name)}</b> <span class="small muted">${classLabel(r.hero_class)}${r.in_guild ? ' · gremio' : ''}</span>
+                <div class="small">${esc(R.vigilLabel(r))}</div>
+                ${r.state === 'cumplida' ? '' : `<div class="vigil-bar" aria-hidden="true">${seg}</div>`}
+              </div></div>
+            ${
+              r.ember_sent
+                ? '<div class="small muted" style="margin-top:6px">Brasa enviada 🔥</div>'
+                : `<div class="vigil-embers">${opts.map((k) => `<button class="ember-chip" data-ember="${k}" data-to="${esc(r.user_id)}" title="${esc(R.EMBERS[k].text)}">${R.EMBERS[k].icon} ${esc(R.EMBERS[k].text)}</button>`).join('')}</div>`
+            }
+          </div>`;
+        };
+        list.innerHTML = `
+          <div class="section-title">En vela ahora (${lit.length})</div>
+          ${lit.length ? lit.map(row).join('') : '<div class="empty">Nadie de tu Consejo tiene la vela encendida.</div>'}
+          ${done.length ? `<div class="section-title">Guardias cumplidas hoy</div>${done.map(row).join('')}` : ''}
+          <button class="btn block" id="v-refresh">Actualizar</button>
+          <p class="small muted">Solo amigos y gremio que comparten su vela. Se ve qué tan cerca va cada quien de su propia meta, nunca sus horas: en la Orden no hay comparación.</p>`;
+        list.querySelector('#v-refresh').addEventListener('click', () => run(renderMain));
+        list.querySelectorAll('[data-ember]').forEach((b) =>
+          b.addEventListener('click', () =>
+            run(async () => {
+              await a.sendEmber(b.dataset.to, Number(b.dataset.ember));
+              ctx.toast('Brasa enviada.');
+              await renderMain();
+            }),
+          ),
         );
       }
 
@@ -437,6 +547,7 @@ export function openSocial(ctx, derived) {
             <option value="friends" ${p.visibility === 'friends' ? 'selected' : ''}>Amigos y gremio</option>
             <option value="private" ${p.visibility === 'private' ? 'selected' : ''}>Solo yo</option>
           </select>
+          <label class="opt"><input type="checkbox" id="me-vigil" ${p.share_vigil ? 'checked' : ''}><span class="opt-body"><b>Compartir mi vela</b><span class="small muted">Tu Consejo ve cuándo ayunas y qué tan cerca vas de tu meta. Nunca tus horas.</span></span><span class="opt-mark"></span></label>
           <label class="field" for="me-post">Mis crónicas, por defecto</label>
           <select class="input" style="width:100%" id="me-post">${visibilityOptions(pr.visibility)}</select>
           <div class="card small" style="margin-top:14px">
@@ -453,6 +564,16 @@ export function openSocial(ctx, derived) {
             ctx.toast('Guardado.');
           }),
         );
+        body.querySelector('#me-vigil').addEventListener('change', (e) =>
+          run(async () => {
+            const rows = await getApi().updateProfile({ share_vigil: e.target.checked });
+            if (rows?.[0]) ui.profile = rows[0];
+            if (!e.target.checked) await getApi().endVigil(false);
+            resetVigilSync();
+            if (e.target.checked) await syncVigil(ctx.state?.active);
+            ctx.toast('Guardado.');
+          }),
+        );
         body.querySelector('#me-post').addEventListener('change', (e) => {
           savePrefs({ visibility: e.target.value });
           ctx.toast('Guardado.');
@@ -460,6 +581,7 @@ export function openSocial(ctx, derived) {
         body.querySelector('#me-out').addEventListener('click', () =>
           run(async () => {
             await getApi().client.signOut();
+            resetVigilSync();
             ui.profile = null;
             await render();
           }),
@@ -473,6 +595,7 @@ export function openSocial(ctx, derived) {
           }
           run(async () => {
             await getApi().deleteAccount();
+            resetVigilSync();
             ui.profile = null;
             ctx.toast('Cuenta social borrada. Tus datos del teléfono siguen aquí.');
             await close();

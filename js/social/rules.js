@@ -75,6 +75,8 @@ export const MESSAGES = {
   limite_animos: 'Llegaste al límite de ánimos de hoy.',
   limite_comentarios: 'Llegaste al límite de comentarios de hoy.',
   animo_propio: 'No puedes darte ánimo a ti mismo.',
+  sin_vela: 'Esa vela ya no está encendida.',
+  brasa_enviada: 'Ya le mandaste una brasa. Podrás mandar otra en unas horas.',
   codigo_no_existe: 'Ese código no existe.',
   codigo_propio: 'Ese es tu propio código.',
   sin_solicitud: 'No hay solicitud pendiente.',
@@ -127,4 +129,44 @@ export function bossProgress(rows) {
     ratio: Math.min(1, dealt / r.max_hp),
     defeated: Boolean(r.defeated_at),
   };
+}
+
+// «Velas encendidas»: preset nudges («brasas»). Index = embers.kind on the server (0–5). No health claims.
+export const EMBERS = [
+  { icon: '🔥', text: '¡Arde, Velador!' },
+  { icon: '🛡️', text: 'La Orden vela contigo.' },
+  { icon: '🌅', text: 'Ya viene el alba.' },
+  { icon: '⚔️', text: 'Hoy la Niebla no gana.' },
+  { icon: '🍲', text: '¡Guardia cumplida! Buen Fuego.' },
+  { icon: '🕯️', text: 'Descansar no es falta.' },
+];
+
+// Which nudges fit a vigil state ('encendida' | 'meta' | 'cumplida').
+export function embersFor(state) {
+  if (state === 'encendida') return [0, 1, 2, 3, 5];
+  return [4, 1];
+}
+
+// Label for a vigil row. Never hours: only the state and a coarse share of the person's own goal.
+export function vigilLabel(row) {
+  if (!row) return '';
+  if (row.state === 'cumplida') return 'Guardia cumplida';
+  if (row.state === 'meta') return 'Meta cumplida';
+  const p = Number(row.progress) || 0;
+  if (p >= 75) return 'Ya casi llega a su meta';
+  if (p >= 50) return 'A mitad de su guardia';
+  if (p >= 25) return 'Un cuarto del camino';
+  return 'Recién encendida';
+}
+
+// Should the device tell the server about a vigil change? key = 'start|targetHours' or ''.
+export function vigilKey(active) {
+  return active ? `${active.start}|${active.targetHours}` : '';
+}
+
+// From the previous key, decide how a vigil ended: goal met if the time since start reached the goal.
+export function vigilEndedCompleted(prevKey, nowMs = Date.now()) {
+  const [start, target] = String(prevKey).split('|').map(Number);
+  if (!start || !target) return false;
+  return (nowMs - start) / 36e5 >= target;
 }

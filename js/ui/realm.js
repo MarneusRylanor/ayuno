@@ -49,14 +49,14 @@ export function viewRealm(state, d, now = Date.now()) {
 
     <div class="card hero-card">
       <div class="hero-row">
-        <div class="hero-avatar">${cls.icon}</div>
+        <div class="hero-avatar rive-slot" data-rive="${esc(String(d.classId).split('+')[0])}">${cls.icon}</div>
         <div class="hero-main">
           <div class="hero-class epic">${esc(cls.name)}</div>
           <div class="muted small">${esc(rank.name)} · meta ${rank.goal} h · ${esc(cls.resource)}</div>
           <div class="xp"><span style="width:${(d.level.into / d.level.needed) * 100}%"></span></div>
           <div class="muted small">Nivel ${d.level.level} · ${d.level.into}/${d.level.needed} XP</div>
         </div>
-        <div class="hero-power"><div class="n">${d.power.toLocaleString('es-MX')}</div><div class="l">Poder</div></div>
+        <div class="hero-power"><div class="n" data-count="${d.power}">${d.power.toLocaleString('es-MX')}</div><div class="l">Poder</div></div>
       </div>
       <div class="row" style="margin-top:12px">
         <button class="btn" id="class-btn" style="flex:1">Clase</button>

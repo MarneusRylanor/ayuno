@@ -17,6 +17,8 @@ import { playAsedio } from './ui/games/asedio.js';
 import { playForja } from './ui/games/forja.js';
 import * as social from './ui/social-ui.js';
 import { guardianBlock, guardianSheet } from './ui/guardian.js';
+import * as motion from './ui/motion.js';
+import { hydrateRive, pruneRive, riveFire, riveSet } from './ui/rive.js';
 
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet-root');
@@ -25,6 +27,7 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 let state = store.load(localStorage);
 if (state.profile && !state.game) state = store.ensureGame(state);
 let tab = readTab();
+let renderedTab = null;
 let tickTimer = null;
 let lastPhaseId = null;
 let goalNotified = false;
@@ -41,6 +44,7 @@ function commit(next, { rerender = true } = {}) {
   state = next;
   store.save(localStorage, state);
   if (rerender) render();
+  social.syncVigil(state.active);
 }
 
 function clockWithDay(ms, now) {
@@ -104,6 +108,8 @@ function openSheet(html, { dismissable = true, onMount } = {}) {
   });
   sheetRoot.appendChild(backdrop);
   onMount?.(sheet, close);
+  motion.countUp(sheet);
+  hydrateRive(sheet).then(() => sheet.querySelector('.guardian') && riveFire('knight', 'oath'));
   return close;
 }
 
@@ -435,16 +441,43 @@ function viewRealmTab() {
 // ---------- render ----------
 function render() {
   tab = readTab();
+  const first = renderedTab === null;
+  const changed = renderedTab !== tab;
+  const dir = first || !changed ? 0 : Math.sign(motion.TAB_ORDER.indexOf(tab) - motion.TAB_ORDER.indexOf(renderedTab));
+  renderedTab = tab;
   document.querySelectorAll('.tab').forEach((b) => {
     const on = b.dataset.tab === tab;
     b.classList.toggle('active', on);
     b.setAttribute('aria-current', on ? 'page' : 'false');
   });
-  app.innerHTML = { timer: viewTimer, realm: viewRealmTab, phases: viewPhases, progress: viewProgress, guide: viewGuide }[tab]();
-  if (tab !== 'timer' && !state.active) setPhaseColor(PHASES[0]);
-  bind();
-  tick();
-  window.scrollTo({ top: 0 });
+  const y = window.scrollY;
+  const swapped = motion.swapView(app, () => {
+    app.innerHTML = { timer: viewTimer, realm: viewRealmTab, phases: viewPhases, progress: viewProgress, guide: viewGuide }[tab]();
+    if (tab !== 'timer' && !state.active) setPhaseColor(PHASES[0]);
+    bind();
+    tick();
+    window.scrollTo({ top: changed ? 0 : y });
+  }, dir);
+  const after = () => {
+    if (changed) {
+      if (first) motion.stagger(app);
+      app.classList.add('fresh');
+      clearTimeout(render.freshT);
+      render.freshT = setTimeout(() => app.classList.remove('fresh'), 1600);
+      motion.countUp(app);
+      motion.moveTabPill(document.querySelector('.tabbar'));
+    }
+    pruneRive();
+    hydrateRive(app).then(() => riveSet(heroKey(), 'fasting', !!state.active));
+  };
+  if (dir) swapped.then(after);
+  else after();
+}
+
+// Rive key of the hero's class (a dual class uses its first class).
+function heroKey() {
+  const g = game();
+  return g ? String(g.classId).split('+')[0] : 'brasas';
 }
 
 function tick() {
@@ -464,6 +497,11 @@ function tick() {
     if (crossed) {
       toast(`Nueva etapa: ${phase.title}`);
       if (tab === 'timer' || tab === 'phases') render();
+      const ring = document.querySelector('.ring-wrap');
+      if (ring) {
+        ring.classList.add('phase-up');
+        setTimeout(() => ring.classList.remove('phase-up'), 1000);
+      }
       return;
     }
   }
@@ -504,7 +542,13 @@ function startFlow(startMs = Date.now()) {
   const go = () => {
     goalNotified = Date.now() - startMs >= proto.fastHours * HOUR;
     commit(store.startFast(state, { start: startMs, targetHours: proto.fastHours, protocolId: proto.id }));
-    if (!reduceMotion) document.querySelector('.ring-wrap')?.animate([{ transform: 'scale(.94)' }, { transform: 'scale(1)' }], { duration: 500, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    const ring = document.querySelector('.ring-wrap');
+    if (ring && !reduceMotion) {
+      ring.classList.add('ignite');
+      setTimeout(() => ring.classList.remove('ignite'), 1200);
+      motion.sparks(ring, { count: 26 });
+    }
+    riveSet(heroKey(), 'fasting', true);
   };
   if (!needsMedicalWarning(proto.fastHours)) return go();
   openSheet(
@@ -640,6 +684,13 @@ function celebrate(fast, badgesBefore, gBefore = null) {
     {
       onMount(sheet, close) {
         realm.animateHp(sheet);
+        const battle = sheet.querySelector('.battle');
+        if (battle) {
+          motion.impact(battle, { delay: 380 });
+          setTimeout(() => riveFire(heroKey(), battle.classList.contains('won') ? 'victory' : 'hit'), 380);
+          if (battle.classList.contains('won')) setTimeout(() => motion.sparks(battle.querySelector('.bb-icon'), { count: 30 }), 700);
+        } else if (ok) riveFire(heroKey(), 'victory');
+        riveSet(heroKey(), 'fasting', false);
         sheet.querySelector('#share-boss')?.addEventListener('click', async () => {
           await close();
           shareSheet(ctx(), game(), { kind: 'boss' });
@@ -920,6 +971,8 @@ document.querySelectorAll('.tab').forEach((b) =>
   }),
 );
 window.addEventListener('hashchange', render);
+motion.installPressFeedback(document);
+window.addEventListener('resize', () => motion.moveTabPill(document.querySelector('.tabbar')));
 window.addEventListener('storage', (e) => {
   if (e.key === store.STORAGE_KEY) {
     state = store.load(localStorage);
@@ -931,6 +984,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // Magic-link return from the social sign-in: clean the URL first, then open the Consejo.
+social.syncVigil(state.active);
 social.handleAuthRedirect().then((ok) => {
   if (!ok) return;
   toast('Sesión iniciada en el Consejo de la Vela.');
