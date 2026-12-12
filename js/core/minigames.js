@@ -9,8 +9,10 @@ export const FORJA = { id: 'forja', name: 'Forja de Runas', size: 4, onlyInEatin
 export const RUNES = ['ᚠ', 'ᚢ', 'ᚦ', 'ᚨ', 'ᚱ', 'ᚲ', 'ᚷ', 'ᚹ', 'ᚺ', 'ᚾ', 'ᛁ', 'ᛃ'];
 export const RUNE_NAMES = ['Chispa', 'Brasa', 'Llama', 'Alba', 'Roble', 'Cuervo', 'Sierpe', 'Campana', 'Niebla', 'Vela', 'Corona', 'Ancestral'];
 
+export const ASEDIO = { id: 'asedio', name: 'Asedio de la Niebla', waves: 5, perDay: 1, towerCost: 5, maxFreeTowers: 4 };
+
 export function emptyMinigames() {
-  return { luz: { plays: {}, best: 0, leaves: 0 }, forja: { bestTier: 0, bestScore: 0 } };
+  return { luz: { plays: {}, best: 0, leaves: 0 }, forja: { bestTier: 0, bestScore: 0 }, asedio: { plays: {}, bestStars: 0, wins: 0 } };
 }
 
 export function normalizeMinigames(raw) {
@@ -27,6 +29,14 @@ export function normalizeMinigames(raw) {
   if (f && typeof f === 'object') {
     base.forja.bestTier = Number.isFinite(f.bestTier) ? f.bestTier : 0;
     base.forja.bestScore = Number.isFinite(f.bestScore) ? f.bestScore : 0;
+  }
+  const a = raw?.asedio;
+  if (a && typeof a === 'object') {
+    base.asedio.bestStars = Number.isFinite(a.bestStars) ? a.bestStars : 0;
+    base.asedio.wins = Number.isFinite(a.wins) ? a.wins : 0;
+    if (a.plays && typeof a.plays === 'object') {
+      for (const [k, v] of Object.entries(a.plays)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(v)) base.asedio.plays[k] = v;
+    }
   }
   return base;
 }
@@ -120,4 +130,47 @@ export function isStuck(board) {
 
 export function recordForja(mg, tier, score) {
   return { ...mg, forja: { bestTier: Math.max(mg.forja.bestTier, tier), bestScore: Math.max(mg.forja.bestScore, score) } };
+}
+
+// ---------- Asedio de la Niebla: weekend tower defense ----------
+const isWeekend = (ms) => [0, 6].includes(new Date(ms).getDay());
+
+export function canPlayAsedio(mg, now = Date.now()) {
+  if (!isWeekend(now)) return { ok: false, reason: 'El Asedio llega el fin de semana: sábado y domingo.' };
+  if ((mg.asedio.plays[dayKey(now)] ?? 0) >= ASEDIO.perDay) return { ok: false, reason: 'Ya defendiste el campamento hoy. Vuelve mañana.' };
+  return { ok: true };
+}
+
+// Hours this week for the starting towers: each day capped at 16 h; fasts of 48 h+ excluded.
+export function weekHoursForAsedio(fasts, weekStartMs, weekEndMs) {
+  const perDay = {};
+  for (const f of fasts) {
+    const h = (f.end - f.start) / 3600e3;
+    if (f.end < weekStartMs || f.end >= weekEndMs || h >= 48) continue;
+    const k = dayKey(f.end);
+    perDay[k] = Math.min(16, (perDay[k] ?? 0) + Math.min(h, 16));
+  }
+  return Object.values(perDay).reduce((a, b) => a + b, 0);
+}
+
+export function freeTowers(weekHours) {
+  return Math.min(ASEDIO.maxFreeTowers, Math.floor(weekHours / 16));
+}
+
+export function starsFor(campLeft, campMax) {
+  if (campLeft <= 0) return 0;
+  if (campLeft === campMax) return 3;
+  return campLeft >= campMax / 2 ? 2 : 1;
+}
+
+export function recordAsedio(mg, stars, now = Date.now()) {
+  const k = dayKey(now);
+  return {
+    ...mg,
+    asedio: {
+      plays: { ...mg.asedio.plays, [k]: (mg.asedio.plays[k] ?? 0) + 1 },
+      bestStars: Math.max(mg.asedio.bestStars, stars),
+      wins: mg.asedio.wins + (stars > 0 ? 1 : 0),
+    },
+  };
 }

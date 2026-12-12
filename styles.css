@@ -492,3 +492,7 @@ body.no-scroll { overflow: hidden; }
 .soc form.row, .soc .row .input { min-width: 0; }
 .soc [data-cheer] { white-space: nowrap; flex: none; }
 .soc .legend span:first-child, .soc .guild .row.small span:first-child { min-width: 0; }
+.asedio-card { margin-bottom: 0; background: radial-gradient(120% 120% at 0% 50%, rgba(46, 197, 232, 0.16), transparent 60%), var(--card); }
+.game-bottom { position: absolute; left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 14px); display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.game-bottom .cta { width: 100%; }
+.game-pill.sel { border-color: var(--amber); background: rgba(255, 181, 71, 0.2); }

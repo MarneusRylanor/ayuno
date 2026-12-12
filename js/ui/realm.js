@@ -2,7 +2,7 @@
 import * as G from '../core/game.js';
 import * as safety from '../content/safety.js';
 import { HOUR } from '../core/time.js';
-import { LUZ, FORJA, RUNE_NAMES, playsLeft } from '../core/minigames.js';
+import { LUZ, FORJA, ASEDIO, RUNE_NAMES, playsLeft } from '../core/minigames.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('es-MX');
@@ -91,6 +91,13 @@ export function viewRealm(state, d, now = Date.now()) {
       <div class="gc-main"><b class="epic">${esc(LUZ.name)}</b>
         <div class="small muted">${fasting ? `${playsLeft(state.game.minigames)} de ${LUZ.perDay} partidas hoy · 60 s` : 'Se juega durante el ayuno'}</div>
         <div class="small muted">Récord ${state.game.minigames.luz.best} · 🍃 ${state.game.minigames.luz.leaves} hojas</div></div>
+      <span class="gc-go">▶</span>
+    </button>
+    <button class="card game-card asedio-card" id="asedio-btn">
+      <div class="gc-art">🏰</div>
+      <div class="gc-main"><b class="epic">${esc(ASEDIO.name)}</b>
+        <div class="small muted">${[0, 6].includes(new Date(now).getDay()) ? 'Hoy hay asedio · 1 partida' : 'Sábado y domingo'}</div>
+        <div class="small muted">Defensas ganadas: ${state.game.minigames.asedio.wins} · mejor ${'★'.repeat(state.game.minigames.asedio.bestStars) || '—'}</div></div>
       <span class="gc-go">▶</span>
     </button>
     <button class="card game-card forja-card" id="forja-btn">

@@ -8,11 +8,12 @@ import { BREAKS, BREAKS_MYTH, BREAK_FAST_TIPS, MOTIVATION } from './content/guid
 import { launchConfetti } from './ui/confetti.js';
 import { runSurvey } from './ui/survey-ui.js';
 import { GOALS, EXPERIENCE, evaluate } from './core/survey.js';
-import { deriveGame, toggleHabit, rest, skipRetiredBoss } from './core/game.js';
+import { deriveGame, toggleHabit, rest, skipRetiredBoss, weekStart, nextWeek, classInfo } from './core/game.js';
 import * as realm from './ui/realm.js';
 import { shareSheet } from './ui/share.js';
 import { playLuz } from './ui/games/luz.js';
-import { canPlayLuz, recordLuz, canPlayForja, recordForja, RUNE_NAMES } from './core/minigames.js';
+import { canPlayLuz, recordLuz, canPlayForja, recordForja, RUNE_NAMES, canPlayAsedio, recordAsedio, weekHoursForAsedio, freeTowers } from './core/minigames.js';
+import { playAsedio } from './ui/games/asedio.js';
 import { playForja } from './ui/games/forja.js';
 import * as social from './ui/social-ui.js';
 
@@ -793,6 +794,30 @@ function bind() {
   $('#stop-btn')?.addEventListener('click', () => realm.stopSheet(ctx(), () => endSheet()));
   $('#class-btn')?.addEventListener('click', () => realm.classSheet(ctx()));
   $('#share-btn')?.addEventListener('click', () => shareSheet(ctx(), game()));
+  $('#asedio-btn')?.addEventListener('click', () => {
+    const can = canPlayAsedio(state.game.minigames);
+    if (!can.ok) return toast(can.reason);
+    const ws = weekStart(Date.now());
+    clearInterval(tickTimer);
+    const resume = () => (tickTimer = setInterval(tick, 1000));
+    playAsedio({
+      classParts: classInfo(game().classId).parts,
+      freeTowers: freeTowers(weekHoursForAsedio(state.fasts, ws, nextWeek(ws))),
+      onStop: () => {
+        resume();
+        if (state.active) realm.stopSheet(ctx(), () => endSheet());
+      },
+      onFinish: ({ stars, wave, held }) => {
+        resume();
+        commit({ ...state, game: { ...state.game, minigames: recordAsedio(state.game.minigames, stars) } });
+        openSheet(`<div class="celebrate"><div class="medal">${held ? '🏰' : '🌫️'}</div><h2 class="epic">${held ? '¡El campamento resistió!' : 'La niebla pasó esta vez'}</h2>
+          <div class="big-num">${held ? '★'.repeat(stars) : `Oleada ${wave}`}</div>
+          <p class="muted">${held ? 'Los restos de la batalla adornan tu Árbol.' : 'No pierdes nada. Mañana puedes volver a defender.'}</p>
+          <div class="actions"><button class="cta start" data-close>Listo</button></div></div>`);
+        if (held && !reduceMotion) launchConfetti(document.getElementById('confetti'), 120);
+      },
+    });
+  });
   $('#forja-btn')?.addEventListener('click', () => {
     const can = canPlayForja(!!state.active);
     if (!can.ok) return toast(can.reason);
