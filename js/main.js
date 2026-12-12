@@ -10,6 +10,7 @@ import { runSurvey } from './ui/survey-ui.js';
 import { GOALS, EXPERIENCE, evaluate } from './core/survey.js';
 import { deriveGame, toggleHabit, rest, skipRetiredBoss } from './core/game.js';
 import * as realm from './ui/realm.js';
+import { shareSheet } from './ui/share.js';
 
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet-root');
@@ -620,7 +621,15 @@ function celebrate(fast, badgesBefore, gBefore = null) {
       <div class="card" style="text-align:left;margin-top:16px"><h2>Al romper el ayuno</h2><p style="margin:0">${esc(h >= 24 ? BREAK_FAST_TIPS.long : BREAK_FAST_TIPS.daily)}</p></div>
       <div class="actions"><button class="cta start" data-close>Listo</button></div>
     </div>`,
-    { onMount: (sheet) => realm.animateHp(sheet) },
+    {
+      onMount(sheet, close) {
+        realm.animateHp(sheet);
+        sheet.querySelector('#share-boss')?.addEventListener('click', async () => {
+          await close();
+          shareSheet(ctx(), game(), { kind: 'boss' });
+        });
+      },
+    },
   );
   if (ok && !reduceMotion) launchConfetti(document.getElementById('confetti'), 160);
 }
@@ -776,6 +785,7 @@ function bind() {
   $('#survey-btn')?.addEventListener('click', () => startSurvey(!!state.profile));
   $('#stop-btn')?.addEventListener('click', () => realm.stopSheet(ctx(), () => endSheet()));
   $('#class-btn')?.addEventListener('click', () => realm.classSheet(ctx()));
+  $('#share-btn')?.addEventListener('click', () => shareSheet(ctx(), game()));
   $('#rank-btn')?.addEventListener('click', () => realm.rankSheet(ctx()));
   $('#rank-offer')?.addEventListener('click', () => realm.readyCheckSheet(ctx(), game().rankOffer));
   $('#skip-boss')?.addEventListener('click', () => commit({ ...state, game: skipRetiredBoss(state.game) }));

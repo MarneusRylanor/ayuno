@@ -1,5 +1,5 @@
 // Offline-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'ayuno-v3';
+const VERSION = 'ayuno-v4';
 const ASSETS = [
   './',
   'index.html',
@@ -18,6 +18,8 @@ const ASSETS = [
   'js/core/survey.js',
   'js/core/game.js',
   'js/ui/realm.js',
+  'js/ui/share.js',
+  'js/core/cards.js',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',

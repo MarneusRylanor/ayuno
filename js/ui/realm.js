@@ -59,6 +59,7 @@ export function viewRealm(state, d, now = Date.now()) {
       <div class="row" style="margin-top:12px">
         <button class="btn" id="class-btn" style="flex:1">Cambiar clase</button>
         <button class="btn" id="rank-btn" style="flex:1">Rango</button>
+        <button class="btn" id="share-btn" aria-label="Compartir">📤</button>
       </div>
     </div>
 
@@ -299,7 +300,7 @@ export function battleResult(before, after, fastId) {
     <div class="epic" style="font-size:17px;margin:4px 0 8px">${esc(hit.week.boss.name)}</div>
     ${hpBar(hit.hpAfter, hit.week.maxHp, { from })}
     <div class="small muted" style="margin-top:8px">+${s.xp} XP · +${fmt(s.power)} Poder${s.habitMult ? ` · hábitos +${Math.round(s.habitMult * 100)} %` : ''}${s.blessed ? ' · Bendición +5 %' : ''}</div>
-    ${won ? `<div class="loot-drop">🏆 ¡Jefe vencido! Restos: <b>${esc(hit.week.loot.restos)}</b> · ${esc(hit.week.loot.item)}</div>` : ''}
+    ${won ? `<div class="loot-drop">🏆 ¡Jefe vencido! Restos: <b>${esc(hit.week.loot.restos)}</b> · ${esc(hit.week.loot.item)}</div><button class="btn block" id="share-boss">📤 Compartir victoria</button>` : ''}
     ${after.level.level > before.level.level ? `<div class="loot-drop">⭐ ¡Nivel ${after.level.level}!</div>` : ''}
   </div>`;
 }

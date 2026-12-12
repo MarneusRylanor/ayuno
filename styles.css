@@ -440,3 +440,11 @@ body.no-scroll { overflow: hidden; }
 @keyframes dmg { 0% { opacity: 0; transform: translateY(10px) scale(0.6); } 25% { opacity: 1; transform: translateY(-6px) scale(1.15); } 100% { opacity: 0.9; transform: translateY(-18px); } }
 .loot-drop { margin-top: 10px; padding: 10px; border-radius: 14px; background: rgba(255, 181, 71, 0.12); border: 1px solid rgba(255, 181, 71, 0.35); font-size: 14px; }
 .tab span { font-size: 10.5px; }
+
+/* ---------- Share ---------- */
+.share-kinds { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.share-kinds::-webkit-scrollbar { display: none; }
+.share-kinds .chip { flex: none; }
+.chip.sel { border-color: var(--amber); background: rgba(255, 181, 71, 0.14); }
+.share-preview { display: flex; justify-content: center; margin-top: 10px; }
+.share-preview img { max-height: 46vh; max-width: 100%; border-radius: 18px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
