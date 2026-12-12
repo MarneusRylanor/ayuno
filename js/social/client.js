@@ -161,7 +161,7 @@ export function socialApi(client) {
       client.select(
         'chronicles',
         `select=id,author,fast_day,goal_met,damage,hero_class,title,note,visibility,created_at,hidden_at,` +
-          `profiles(handle,display_name,gender),cheers(user_id),comments(id,author,body,created_at,hidden_at)` +
+          `profiles!chronicles_author_fkey(handle,display_name,gender),cheers(user_id),comments(id,author,body,created_at,hidden_at)` +
           `&order=created_at.desc&limit=${limit}`,
       ),
     recordFast: (payload) => client.rpc('record_fast', payload),
