@@ -325,6 +325,7 @@ export default {
   "Fundar más de un gremio": "Found more than one guild",
   "Respaldo en la nube entre dispositivos": "Cloud backup across devices",
   "Complicaciones extra en Apple Watch": "Extra Apple Watch complications",
+  "Sin anuncios": "No ads",
   // docs/js/core/food.js
   "Según tus respuestas, contar calorías no está disponible.": "Based on your answers, calorie counting is not available.",
   "Escribe un número de calorías.": "Enter a number of calories.",

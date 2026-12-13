@@ -325,6 +325,7 @@ export default {
   "Fundar más de un gremio": "Mehr als eine Gilde gründen",
   "Respaldo en la nube entre dispositivos": "Cloud-Sicherung zwischen Geräten",
   "Complicaciones extra en Apple Watch": "Zusätzliche Apple-Watch-Komplikationen",
+  "Sin anuncios": "Keine Werbung",
   // docs/js/core/food.js
   "Según tus respuestas, contar calorías no está disponible.": "Nach deinen Antworten ist das Kalorienzählen nicht verfügbar.",
   "Escribe un número de calorías.": "Gib eine Kalorienzahl ein.",

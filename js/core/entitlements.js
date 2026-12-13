@@ -61,6 +61,7 @@ export const FEATURES = Object.freeze([
   F('guild-found', 'plus', t('Fundar más de un gremio')),
   F('cloud-sync', 'plus', t('Respaldo en la nube entre dispositivos')),
   F('watch-faces', 'plus', t('Complicaciones extra en Apple Watch')),
+  F('no-ads', 'plus', t('Sin anuncios')),
 ]);
 
 export const featureById = (id) => FEATURES.find((f) => f.id === id) ?? null;
