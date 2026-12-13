@@ -532,6 +532,7 @@ function supportCard(now = Date.now()) {
     <p>${esc(SUPPORT_CARD.evening)}${sciMark(SUPPORT_FACTS.clock)}</p>
     ${extra ? `<p>${esc(extra)}${sciMark(m.early ? SUPPORT_FACTS.twoWeeks : SUPPORT_FACTS.lapses)}</p>` : ''}
     <p class="muted">${esc(SUPPORT_CARD.tip)}${sciMark(SUPPORT_FACTS.weeks)}</p>
+    <button class="btn block" id="support-ask">${t`🛡️ Pedir refuerzos a mi gremio`}</button>
   </div>`;
 }
 
@@ -1219,6 +1220,7 @@ function bind() {
   });
   $('#rank-btn')?.addEventListener('click', () => realm.rankSheet(ctx()));
   $('#social-btn')?.addEventListener('click', () => social.openSocial(ctx(), game()));
+  $('#support-ask')?.addEventListener('click', () => social.openSocial(ctx(), game(), { tab: 'vigils' }));
   $('#rank-offer')?.addEventListener('click', () => realm.readyCheckSheet(ctx(), game().rankOffer));
   $('#skip-boss')?.addEventListener('click', () => commit({ ...state, game: skipRetiredBoss(state.game) }));
   $('#rest-btn')?.addEventListener('click', () => {

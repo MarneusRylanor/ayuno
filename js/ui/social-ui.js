@@ -96,8 +96,9 @@ export function entryCard() {
 // ---------------------------------------------------------------------------
 // Main sheet
 // ---------------------------------------------------------------------------
-export function openSocial(ctx, derived) {
-  const ui = { tab: 'feed', step: null, email: prefs().lastEmail ?? '', sentAt: 0, profile: null, busy: false };
+export function openSocial(ctx, derived, { tab = 'feed' } = {}) {
+  const askSupport = tab === 'vigils';
+  const ui = { tab, step: null, email: prefs().lastEmail ?? '', sentAt: 0, profile: null, busy: false };
   ctx.openSheet(`<div id="soc" class="soc"></div>`, {
     onMount(sheet, close) {
       const root = sheet.querySelector('#soc');
@@ -460,7 +461,8 @@ export function openSocial(ctx, derived) {
             .slice(0, 5)
             .map((e) => {
               const m = R.EMBERS[e.kind] ?? R.EMBERS[0];
-              return `<div class="row"><span style="font-size:22px">${m.icon}</span><div style="flex:1">${t`<b>${esc(e.display_name)}</b> te manda una brasa`}<div class="small">${esc(R.gendered(m.text, ui.profile?.gender))}</div></div></div>`;
+              const who = R.isSupportReply(e.kind) ? t`<b>${esc(e.display_name)}</b> responde a tu llamado` : t`<b>${esc(e.display_name)}</b> te manda una brasa`;
+              return `<div class="row"><span style="font-size:22px">${m.icon}</span><div style="flex:1">${who}<div class="small">${esc(R.gendered(m.text, ui.profile?.gender))}</div></div></div>`;
             })
             .join('')}${rows.length > 5 ? `<div class="small muted">${t`y ${rows.length - 5} más`}</div>` : ''}</div>`;
           await getApi().markEmbersSeen();
@@ -495,6 +497,8 @@ export function openSocial(ctx, derived) {
         } else {
           body.innerHTML = `<div class="card small">${mine ? t('🕯️ Tu vela está encendida: tu Consejo la ve.') : t('Tu vela está apagada. Cuando empieces un ayuno, tu Consejo lo verá.')}</div><div id="v-list"></div>`;
         }
+        body.insertAdjacentHTML('afterbegin', '<div id="v-support"></div>');
+        await renderSupport(body.querySelector('#v-support'));
         const rows = await a.vigils();
         const list = body.querySelector('#v-list');
         const lit = rows.filter((r) => r.state !== 'cumplida');
@@ -527,6 +531,73 @@ export function openSocial(ctx, derived) {
             run(async () => {
               await a.sendEmber(b.dataset.to, Number(b.dataset.ember));
               ctx.toast(t('Brasa enviada.'));
+              await renderMain();
+            }),
+          ),
+        );
+      }
+
+      // «Pedir refuerzos»: ask friends and guild for support in a hard moment, and answer theirs.
+      async function renderSupport(box) {
+        const a = getApi();
+        const p = ui.profile;
+        const [mine, calls] = await Promise.all([a.mySupportCall(), a.supportCalls()]);
+        const stopBlock = `<div class="soc-stop small">${t`<b>Detente ya</b> si notas:`} ${esc(safety.STOP_NOW.join('; ').toLowerCase())}. ${esc(safety.STOP_NOW_ACTION)}</div>`;
+        let own;
+        if (mine) {
+          const r = R.SUPPORT_REASONS[mine.reason] ?? R.SUPPORT_REASONS[0];
+          const n = Number(mine.answers) || 0;
+          own = `<div class="card support mine">
+            <div class="row"><span class="vigil-flame">🛡️</span><div style="flex:1">${t`<b>Pediste refuerzos</b>`}
+              <div class="small">${r.icon} ${esc(r.text)} · ${n === 0 ? t('Tu Consejo ya lo ve.') : n === 1 ? t('1 respondió.') : t`${n} respondieron.`}</div></div></div>
+            ${mine.reason === R.FEELING_BAD ? stopBlock : `<p class="small muted" style="margin:6px 0 0">${t`Si te sientes mal, rompe el ayuno: comer no es derrota.`}</p>`}
+            <button class="btn block" id="s-close" style="margin-top:8px">${t`Ya estoy bien`}</button>
+          </div>`;
+        } else if (p.visibility !== 'friends') {
+          own = '';
+        } else {
+          own = `<details class="card support" ${askSupport ? 'open' : ''}>
+            <summary>${t`<b>🛡️ ¿Te está costando?</b> Pide refuerzos`}</summary>
+            <p class="small muted" style="margin:6px 0">${t`Tus amigos y tu gremio te mandan ánimo. Nunca ven tus horas.`}</p>
+            <div class="vigil-embers">${R.SUPPORT_REASONS.map((r, i) => `<button class="ember-chip" data-reason="${i}">${r.icon} ${esc(r.text)}</button>`).join('')}</div>
+          </details>`;
+        }
+        const callRow = (c) => {
+          const r = R.SUPPORT_REASONS[c.reason] ?? R.SUPPORT_REASONS[0];
+          return `<div class="card support call">
+            <div class="row"><span class="vigil-flame">🛡️</span>
+              <div style="flex:1"><b>${esc(c.display_name)}</b> <span class="small muted">${classLabel(c.hero_class, genderOf(c))}${c.in_guild ? t(' · gremio') : ''}</span>
+                <div class="small">${r.icon} ${esc(r.text)}</div></div></div>
+            ${
+              c.answered
+                ? `<div class="small muted" style="margin-top:6px">${t`Respondiste 🛡️`}</div>`
+                : `<div class="vigil-embers">${R.supportRepliesFor(c.reason)
+                    .map((k) => `<button class="ember-chip" data-answer="${k}" data-call="${esc(c.call_id)}">${R.EMBERS[k].icon} ${esc(R.gendered(R.EMBERS[k].text, c.gender))}</button>`)
+                    .join('')}</div>`
+            }
+          </div>`;
+        };
+        box.innerHTML = `${own}${calls?.length ? `<div class="section-title">${t`Piden refuerzos (${calls.length})`}</div>${calls.map(callRow).join('')}` : ''}`;
+        box.querySelectorAll('[data-reason]').forEach((b) =>
+          b.addEventListener('click', () =>
+            run(async () => {
+              await a.callForSupport(Number(b.dataset.reason));
+              ctx.toast(t('Tu Consejo ya lo sabe.'));
+              await renderMain();
+            }),
+          ),
+        );
+        box.querySelector('#s-close')?.addEventListener('click', () =>
+          run(async () => {
+            await a.closeSupport();
+            await renderMain();
+          }),
+        );
+        box.querySelectorAll('[data-answer]').forEach((b) =>
+          b.addEventListener('click', () =>
+            run(async () => {
+              await a.answerSupport(b.dataset.call, Number(b.dataset.answer));
+              ctx.toast(t('Respuesta enviada.'));
               await renderMain();
             }),
           ),

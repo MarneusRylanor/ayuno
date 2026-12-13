@@ -550,6 +550,11 @@ body.no-scroll { overflow: hidden; }
 .vigil-bar i { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 12%, transparent); }
 .vigil-bar i.on { background: var(--amber); }
 .vigil.meta .vigil-bar i.on { background: var(--mint); }
+.support { border-color: color-mix(in srgb, var(--violet) 45%, transparent); }
+.support.mine { border-color: color-mix(in srgb, var(--cyan) 55%, transparent); }
+details.support summary { cursor: pointer; list-style: none; }
+details.support summary::-webkit-details-marker { display: none; }
+.soc-stop { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--alert) 14%, transparent); border: 1px solid color-mix(in srgb, var(--alert) 45%, transparent); }
 .vigil-embers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ember-chip { font: inherit; font-size: 13px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent);
   border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); border-radius: 999px; padding: 6px 11px; cursor: pointer; display: inline-flex; width: auto; margin: 0; }

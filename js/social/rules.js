@@ -78,6 +78,9 @@ export const MESSAGES = {
   limite_comentarios: t('Llegaste al límite de comentarios de hoy.'),
   animo_propio: t('No puedes darte ánimos a ti.'),
   sin_vela: t('Esa vela ya no está encendida.'),
+  sin_llamado: t('Ese llamado ya se cerró.'),
+  limite_refuerzos: t('Ya pediste refuerzos 3 veces hoy. Si te sientes mal, rompe el ayuno: comer no es derrota.'),
+  perfil_privado: t('Tu perfil está en «Solo yo». Cámbialo en Perfil para pedir refuerzos.'),
   cuenta_suspendida: t('Tu cuenta está suspendida por romper las reglas del Gran Consejo. Puedes leer, pero no publicar.'),
   ya_reportado: t('Ya reportaste esto. Gracias.'),
   reporte_propio: t('No puedes reportar lo tuyo. Puedes borrarlo.'),
@@ -152,7 +155,8 @@ export function bossProgress(rows) {
   };
 }
 
-// «Velas encendidas»: preset nudges («brasas»). Index = embers.kind on the server (0–5). No health claims.
+// Preset nudges («brasas»). Index = embers.kind on the server. No health claims.
+// 0–5: «Velas encendidas». 6–8: replies to a call for support («Pedir refuerzos»).
 export const EMBERS = [
   { icon: '🔥', text: t('¡Arde, Velador/a!') },
   { icon: '🛡️', text: t('La Orden vela contigo.') },
@@ -160,7 +164,23 @@ export const EMBERS = [
   { icon: '⚔️', text: t('Hoy la Niebla no gana.') },
   { icon: '🍲', text: t('¡Guardia cumplida! Buen Fuego.') },
   { icon: '🕯️', text: t('Descansar no es falta.') },
+  { icon: '🛡️', text: t('Aquí estamos contigo.') },
+  { icon: '🍲', text: t('Comer no es derrota. Cuídate.') },
+  { icon: '⚔️', text: t('Tú puedes con esta guardia.') },
 ];
+
+// «Pedir refuerzos»: preset reasons only (no free text). Index = support_calls.reason (0–3).
+export const SUPPORT_REASONS = [
+  { icon: '🍽️', text: t('Tengo hambre') },
+  { icon: '🍩', text: t('Tengo antojo') },
+  { icon: '🌧️', text: t('Estoy de malas') },
+  { icon: '🤒', text: t('Me siento mal') },
+];
+export const FEELING_BAD = 3;
+
+// Replies that fit a call. «Me siento mal» never gets «tú puedes»: stopping must feel OK.
+export const supportRepliesFor = (reason) => (Number(reason) === FEELING_BAD ? [6, 7] : [6, 8, 7]);
+export const isSupportReply = (kind) => Number(kind) >= 6;
 
 // Which nudges fit a vigil state ('encendida' | 'meta' | 'cumplida').
 export function embersFor(state) {

@@ -1,5 +1,5 @@
 // Offline-first service worker. Bump VERSION on every release so clients pick up new files.
-const VERSION = 'fastheim-v32';
+const VERSION = 'fastheim-v33';
 const ASSETS = [
   './',
   'index.html',
