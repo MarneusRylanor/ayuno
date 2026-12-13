@@ -60,6 +60,7 @@ function cleanFast(f) {
     targetHours: f.targetHours,
     protocolId: typeof f.protocolId === 'string' ? f.protocolId : 'custom',
     note: typeof f.note === 'string' ? f.note.slice(0, 500) : '',
+    ...(f.safeStop === true ? { safeStop: true } : {}),
   };
 }
 
@@ -146,10 +147,12 @@ export function editActiveStart(state, start, nowMs = Date.now()) {
   return { ...state, active: { ...state.active, start } };
 }
 
-export function endFast(state, end = Date.now()) {
+// opts.safeStop: ended from «Me siento mal». The day keeps the streak (core/stats.js).
+export function endFast(state, end = Date.now(), opts = {}) {
   if (!state.active) throw new Error(t('No hay ayuno en curso.'));
   const { start, targetHours, protocolId } = state.active;
   const fast = { id: newId(), start, end: Math.max(end, start), targetHours, protocolId, note: '' };
+  if (opts.safeStop) fast.safeStop = true;
   return { state: { ...state, active: null, fasts: [fast, ...state.fasts] }, fast };
 }
 

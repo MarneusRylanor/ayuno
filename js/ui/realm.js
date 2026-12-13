@@ -338,13 +338,14 @@ export function liveStrip(state, d, now = Date.now()) {
   if (hours >= G.EXCLUDED_FROM_HOURS) {
     return `<div class="live-strip out"><span aria-hidden="true">⚕️</span><div>${t`Este ayuno ya está fuera del juego.`}</div></div>`;
   }
-  const res = G.resourceFor(d.classId, hours);
-  const guard = hours >= G.CAP_HOURS;
+  const goal = G.rankInfo(d.rankId).goal;
+  const res = Math.floor(G.resourceFor(d.classId, Math.min(hours, goal)));
+  const guard = hours >= goal;
   const w = d.week;
   return `<div class="live-strip">
     <span class="ls-icon">${cls.icon}</span>
-    <div class="ls-main"><b id="ls-res">+${fmt(res)} ${esc(cls.resource)}</b>
-      <div class="small muted" id="ls-sub">${guard ? t('Guardia completa. Desde aquí el juego ya no suma.') : w.won ? t('Jefe vencido. Este ayuno suma Poder.') : t`Contra ${esc(w.boss.name.split(',')[0])}: le quedan ${fmt(w.hp)}`}</div></div>
+    <div class="ls-main"><b id="ls-res">+${res} ${esc(cls.resource)}</b>
+      <div class="small muted" id="ls-sub">${guard ? t('Guardia completa.') : w.won ? t('Jefe vencido. Este ayuno suma Poder.') : t`Contra ${esc(w.boss.name.split(',')[0])}: le quedan ${fmt(w.hp)}`}</div></div>
     <span class="ls-boss">${w.won ? '🏆' : w.boss.icon}</span>
   </div>`;
 }
@@ -354,7 +355,8 @@ export function updateLiveStrip(state, d, now = Date.now()) {
   if (!el || !state.active) return;
   const hours = (now - state.active.start) / HOUR;
   if (hours >= G.EXCLUDED_FROM_HOURS) return;
-  el.textContent = `+${fmt(G.resourceFor(d.classId, hours))} ${G.classInfo(d.classId).resource}`;
+  const scored = Math.min(hours, G.rankInfo(d.rankId).goal);
+  el.textContent = `+${Math.floor(G.resourceFor(d.classId, scored))} ${G.classInfo(d.classId).resource}`;
 }
 
 // Boss defeated by this fast, or null.

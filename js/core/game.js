@@ -120,10 +120,9 @@ export const HABITS = [
   { id: 'water', name: t('Agua y sal en el ayuno'), attr: t('Resistencia'), icon: '💧' },
   { id: 'sleep', name: t('Dormí bien'), attr: t('Resistencia'), icon: '🌙' },
   { id: 'move', name: t('Caminé o me moví'), attr: t('Resistencia'), icon: '🚶' },
-  { id: 'signals', name: t('Chequeo de señales: sin mareos ni palpitaciones'), attr: t('Temple interior'), icon: '🫀' },
 ];
 export const HABIT_BONUS_EACH = 0.025;
-export const HABIT_BONUS_MAX = 0.15;
+export const HABIT_BONUS_MAX = 0.125;
 export const ORACLE_HABIT_POINTS_MAX = 8;
 export const HUNTER_BONUS_MAX = 5;
 export const BLESSING_BONUS = 0.05;
@@ -138,7 +137,7 @@ export function habitsForFast(game, fast) {
 }
 
 export function attributes(game) {
-  const out = { Vigor: 0, Resistencia: 0, 'Temple interior': 0 };
+  const out = Object.fromEntries(HABITS.map((h) => [h.attr, 0]));
   for (const list of Object.values(game.habits ?? {})) {
     for (const h of list) {
       const habit = HABITS.find((x) => x.id === h);
@@ -334,7 +333,9 @@ export function scoreFast(game, fast, prev = null, blessed = false) {
   const rankId = valueAt(game.rankHistory, fast.end, 'aprendiz');
   const parts = classInfo(spec).parts;
   const h = gameHours(fast);
-  let resource = resourceFor(spec, h);
+  // Rewards stop at the rank goal: going past it earns nothing extra (health before score).
+  const scored = Math.min(h, rankInfo(rankId).goal);
+  let resource = resourceFor(spec, scored);
   const habits = habitsForFast(game, fast);
 
   let oracle = 0;
@@ -367,7 +368,7 @@ export function scoreFast(game, fast, prev = null, blessed = false) {
     habitMult,
     blessed,
     damage: round2(resource * mult),
-    xp: Math.round(h * XP_PER_HOUR),
+    xp: Math.round(scored * XP_PER_HOUR),
     power: round2(resource * rankInfo(rankId).factor),
   };
 }

@@ -10,9 +10,9 @@ export function isCompleted(fast) {
   return fastHours(fast) >= fast.targetHours;
 }
 
-// Days (local) on which at least one completed fast ended.
+// Days (local) that keep the streak: a completed fast ended, or one was stopped for feeling unwell.
 function completedDays(fasts) {
-  return new Set(fasts.filter(isCompleted).map((f) => dayKey(f.end)));
+  return new Set(fasts.filter((f) => isCompleted(f) || f.safeStop === true).map((f) => dayKey(f.end)));
 }
 
 function prevDayKey(key) {
@@ -99,3 +99,18 @@ export function progress(startMs, targetHours, nowMs = Date.now()) {
     done: elapsed >= target,
   };
 }
+
+// Weekly loss rate (kg/week) over the last 7 to 14 days of records, or null when it cannot be told.
+// Only after the first month of records: early loss is mostly water and glycogen
+// (Fasting/informe-general-ayuno-intermitente.md, «No escales si»).
+export const FAST_LOSS_KG_PER_WEEK = 1.5;
+export function weeklyLossRate(weights) {
+  if (weights.length < 2) return null;
+  const DAY = 24 * HOUR;
+  const last = weights[weights.length - 1];
+  if (last.at - weights[0].at < 28 * DAY) return null;
+  const ref = [...weights].reverse().find((w) => last.at - w.at >= 7 * DAY && last.at - w.at <= 14 * DAY);
+  if (!ref) return null;
+  return ((ref.kg - last.kg) / (last.at - ref.at)) * 7 * DAY;
+}
+export const losingTooFast = (weights) => (weeklyLossRate(weights) ?? 0) > FAST_LOSS_KG_PER_WEEK;

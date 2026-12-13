@@ -811,3 +811,48 @@ details.myths summary { min-height: 44px; display: flex; align-items: center; }
 .meal { margin: 0 0 14px; }
 .meal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 4px; border-bottom: 1px solid var(--card-border); }
 .mesa-totals .muted { font-size: 13px; }
+
+/* ---------- Polish pass (2026-12-13): glass only where content scrolls behind it; legibility ---------- */
+/* Liquid Glass: navigation layer only. Darker tint keeps labels readable over any content. */
+.tabbar.glass {
+  background: rgba(11, 13, 23, 0.52);
+  -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
+}
+.toast.glass {
+  background: rgba(20, 23, 42, 0.72);
+  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+}
+/* Sheets: opaque surface over a dimmed page (no blur over blur). */
+.sheet-backdrop { background: rgba(3, 4, 10, 0.68); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sheet, .sheet.glass { background: #14172a; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Main action while fasting: solid, no moving shine. */
+.cta.end { background: #1e2238; border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); }
+.cta.end::after { display: none; }
+
+/* Contrast (palette unchanged: only where text or edges were hard to see). */
+:root { --faint: rgba(245, 247, 255, 0.64); --violet-solid: #6a58e6; }
+.btn.primary { background: var(--violet-solid); }
+.input { border-color: rgba(255, 255, 255, 0.34); }
+.opt-mark { border-color: rgba(255, 255, 255, 0.46); }
+.btn { border-color: rgba(255, 255, 255, 0.16); }
+
+/* Type floor: 13 px for reading text, 12 px for short labels, 11 px only in the tab bar. */
+.ring-state, .time-box .k, .time-box .edit, .proto span, .src, .stat .l, .hist .when, .footer-note, .hp-txt, .sci-prov, .mini-title { font-size: 13px; }
+.badge .t, .hero-power .l, .boss-tag, .habit small, .attrs span, .chart text, .g-seat, .chip.mini, .tag { font-size: 12px; }
+.tab span { font-size: 11px; }
+.ring-state { max-width: 62%; }
+.attrs { grid-template-columns: repeat(2, 1fr); }
+
+/* Glows that only move composited properties (no animated shadows or filters). */
+.hero-avatar { position: relative; animation: none; }
+.hero-avatar::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 26px rgba(139, 124, 255, 0.45); opacity: 0; animation: glowFade 4s ease-in-out infinite;
+}
+@keyframes glowFade { 50% { opacity: 1; } }
+.boss-art span, .boss-art .boss-img { animation-name: bossFloat; }
+@keyframes bossFloat { 50% { transform: translateY(-5px) scale(1.03); } }
+.boss-card.won .boss-art span, .boss-card.won .boss-art .boss-img { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hero-avatar::after { animation: none; } }
+.ring-sub { font-size: 14px; }
+.cta.end + .live-strip { margin-top: 12px; }

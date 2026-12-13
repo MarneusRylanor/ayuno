@@ -2,7 +2,7 @@ import * as store from './core/store.js';
 import { PROTOCOLS, resolveProtocol, customProtocol, needsMedicalWarning, MAX_CUSTOM_HOURS } from './core/protocols.js';
 import { PHASES, PHASE_NOTE, LABELS, LABEL_NAMES, phaseAt, phasesForTarget } from './core/phases.js';
 import { HOUR, formatDuration, formatHoursShort, formatClock, formatDay, toLocalInputValue, fromLocalInputValue } from './core/time.js';
-import { progress, currentStreak, bestStreak, totals, lastDays, earnedBadges, fastHours, isCompleted } from './core/stats.js';
+import { progress, currentStreak, bestStreak, totals, lastDays, earnedBadges, fastHours, isCompleted, losingTooFast } from './core/stats.js';
 import * as safety from './content/safety.js';
 import { BREAKS, BREAKS_MYTH, BREAK_FAST_TIPS } from './content/guide.js';
 import { launchConfetti } from './ui/confetti.js';
@@ -308,7 +308,7 @@ function viewTimer() {
         <div class="time-box"><div class="k">${t`Meta · ${esc(formatHoursShort(target))}`}</div><div class="v">${esc(clockWithDay(a.start + target * HOUR, now))}</div></div>
       </div>
       ${medical ? `<div class="medical-banner"><span aria-hidden="true">⚕️</span><div>${esc(safety.MEDICAL_WARNING)}</div></div>` : ''}
-      <button class="cta end glass" id="end-btn">${t`Terminar ayuno`}</button>
+      <button class="cta end" id="end-btn">${t`Terminar ayuno`}</button>
       ${gd ? realm.liveStrip(state, gd, now) : ''}`
         : `<div class="protocols" role="group" aria-label="${t`Meta de ayuno`}">${protoChips}
           <button class="proto ${isCustom ? 'sel' : ''}" data-proto="custom" aria-pressed="${isCustom}"><b>${isCustom ? esc(proto.name) : '＋'}</b><span>${t`Personalizado`}</span></button></div>
@@ -474,6 +474,7 @@ function viewProgress() {
       ${lastW ? `<div class="row" style="justify-content:space-between;margin-bottom:6px"><div><span class="big-num" style="font-size:32px">${lastW.kg.toFixed(1)}</span> <span class="muted">${t`kg`}</span></div>
         ${firstW !== lastW ? `<div class="chip">${t`${lastW.kg - firstW.kg <= 0 ? '↓' : '↑'} ${Math.abs(lastW.kg - firstW.kg).toFixed(1)} kg`}</div>` : ''}</div>` : ''}
       ${weightChart(state.weights)}
+      ${losingTooFast(state.weights) ? `<p class="health-note doctor" role="note">${t`Bajas más de 1.5 kg por semana. Coméntalo con tu médico.`}</p>` : ''}
       <form class="row" id="weight-form" style="margin-top:10px">
         <input class="input" id="weight-input" type="text" inputmode="decimal" placeholder="${t`Peso de hoy (kg)`}" aria-label="${t`Peso en kilogramos`}" autocomplete="off">
         <button class="btn primary" type="submit">${t`Guardar`}</button>
@@ -811,10 +812,13 @@ function startFlow(startMs = Date.now()) {
     }
     riveSet(heroKey(), 'fasting', true);
   };
-  if (!needsMedicalWarning(proto.fastHours)) return begin();
+  const long = needsMedicalWarning(proto.fastHours);
+  // A 'stop' result from the health filter asks for the doctor's backing on every start.
+  const stop = !long && healthStatus()?.status === 'stop';
+  if (!long && !stop) return begin();
   openSheet(
-    `<h2>${t`⚕️ Supervisión médica`}</h2><p>${esc(safety.MEDICAL_WARNING)}</p>
-    <label class="check"><input type="checkbox" id="med-ok"> ${t`Entiendo el aviso y haré este ayuno con supervisión médica.`}</label>
+    `<h2>${t`⚕️ Supervisión médica`}</h2><p>${long ? esc(safety.MEDICAL_WARNING) : t('Según tus respuestas, no se recomienda ayunar sin tu médico.')}</p>
+    <label class="check"><input type="checkbox" id="med-ok"> ${long ? t`Entiendo el aviso y haré este ayuno con supervisión médica.` : t`Hago este ayuno con mi médico.`}</label>
     <div class="actions"><button class="cta start" id="med-go" disabled>${t`Empezar ${esc(proto.name)}`}</button><button class="btn" data-close>${t`Cancelar`}</button></div>`,
     {
       onMount(sheet, close) {
@@ -892,7 +896,7 @@ function editStartSheet() {
 
 const MIN_FAST_MS = 5 * 60 * 1000;
 
-function endSheet() {
+function endSheet(opts = {}) {
   const a = state.active;
   openSheet(
     `<h2>${t`¿Terminar el ayuno?`}</h2>
@@ -929,7 +933,7 @@ function endSheet() {
           }
           const before = earnedBadges(state.fasts, state.weights).filter((b) => b.earned).map((b) => b.id);
           const gBefore = game();
-          const { state: next, fast } = store.endFast(state, end);
+          const { state: next, fast } = store.endFast(state, end, { safeStop: opts.safeStop === true });
           await close();
           commit(next);
           celebrate(fast, before, gBefore);
@@ -1160,7 +1164,7 @@ function bind() {
   });
   $('#weights-btn')?.addEventListener('click', weightsSheet);
   $('#survey-btn')?.addEventListener('click', () => startSurvey(!!state.profile));
-  $('#stop-btn')?.addEventListener('click', () => realm.stopSheet(ctx(), () => endSheet()));
+  $('#stop-btn')?.addEventListener('click', () => realm.stopSheet(ctx(), () => endSheet({ safeStop: true })));
   $('#class-btn')?.addEventListener('click', () => realm.classSheet(ctx()));
   $('#share-btn')?.addEventListener('click', () => shareSheet(ctx(), game()));
   $('#asedio-btn')?.addEventListener('click', () => {
@@ -1174,7 +1178,7 @@ function bind() {
       freeTowers: freeTowers(weekHoursForAsedio(state.fasts, ws, nextWeek(ws))),
       onStop: () => {
         resume();
-        if (state.active) realm.stopSheet(ctx(), () => endSheet());
+        if (state.active) realm.stopSheet(ctx(), () => endSheet({ safeStop: true }));
       },
       onFinish: ({ stars, wave, held }) => {
         resume();
@@ -1206,7 +1210,7 @@ function bind() {
     playLuz({
       onStop: () => {
         tickTimer = setInterval(tick, 1000);
-        realm.stopSheet(ctx(), () => endSheet());
+        realm.stopSheet(ctx(), () => endSheet({ safeStop: true }));
       },
       onFinish: (score) => {
         tickTimer = setInterval(tick, 1000);

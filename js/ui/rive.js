@@ -75,12 +75,40 @@ export async function hydrateRive(root) {
         if (el.dataset.riveEtapa !== undefined) riveSetOn(entry, 'etapa', Number(el.dataset.riveEtapa));
         el.dataset.riveLive = '1';
         el.replaceChildren(canvas);
+        watchVisibility(entry, canvas);
       },
       onLoadError: () => {},
     });
     if (!live.has(key)) live.set(key, new Set());
     live.get(key).add(entry);
   }
+}
+
+// Battery: an animation runs only while its canvas is on screen and the page is visible.
+let observer = null;
+const watched = new WeakMap();
+function resume(entry) {
+  if (reduceMotion() || !entry.rive) return;
+  if (entry.onScreen !== false && !document.hidden) entry.rive.play?.();
+  else entry.rive.pause?.();
+}
+function watchVisibility(entry, canvas) {
+  if (typeof IntersectionObserver === 'undefined') return;
+  observer ??= new IntersectionObserver((items) => {
+    for (const it of items) {
+      const e = watched.get(it.target);
+      if (!e) continue;
+      e.onScreen = it.isIntersecting;
+      resume(e);
+    }
+  });
+  watched.set(canvas, entry);
+  observer.observe(canvas);
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    for (const set of live.values()) for (const e of set) resume(e);
+  });
 }
 
 function riveSetOn(entry, name, value) {
@@ -102,6 +130,7 @@ export function pruneRive() {
   for (const [key, set] of live) {
     for (const e of set) {
       if (!e.rive?.canvas?.isConnected) {
+        if (e.rive?.canvas) observer?.unobserve(e.rive.canvas);
         e.rive?.cleanup?.();
         set.delete(e);
       }
