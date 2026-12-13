@@ -86,6 +86,7 @@ function toast(msg) {
 function readTab() {
   const t = location.hash.replace('#', '');
   if (t === 'phases') return 'guide'; // Etapas now lives inside Guía
+  if (t === 'realm' && state?.settings.simple) return 'timer'; // simple mode has no game screen
   return TABS.includes(t) ? t : 'timer';
 }
 
@@ -604,6 +605,12 @@ function viewMe() {
 
     ${foodUi.settingsCard(state)}
 
+    <h2 class="section-title">${t`Pantalla`}</h2>
+    <div class="card">
+      <button class="btn block" style="margin-top:0" id="simple-btn" aria-pressed="${state.settings.simple === true}">${state.settings.simple ? t('Modo sencillo: encendido') : t('Modo sencillo: apagado')}</button>
+      <p class="muted small" style="margin:8px 2px 0">${t`Solo el ayuno, con letra más grande y sin juego.`}</p>
+    </div>
+
     <h2 class="section-title">${t`Idioma`}</h2>
     <div class="card">${langPicker()}</div>
 
@@ -630,6 +637,7 @@ function viewRealmTab() {
 function render() {
   if (location.hash === '#phases') history.replaceState(null, '', '#guide');
   tab = readTab();
+  document.body.classList.toggle('simple', state.settings.simple === true);
   const first = renderedTab === null;
   const changed = renderedTab !== tab;
   const dir = first || !changed ? 0 : Math.sign(motion.TAB_ORDER.indexOf(tab) - motion.TAB_ORDER.indexOf(renderedTab));
@@ -1294,6 +1302,10 @@ function bind() {
       },
     ),
   );
+  $('#simple-btn')?.addEventListener('click', () => {
+    const { simple, ...rest } = state.settings;
+    commit({ ...state, settings: simple ? rest : { ...rest, simple: true } });
+  });
   $('#support-btn')?.addEventListener('click', () => {
     const { supportOff, ...others } = state.settings;
     commit({ ...state, settings: supportOff ? others : { ...others, supportOff: true } });

@@ -102,7 +102,7 @@ export function progress(startMs, targetHours, nowMs = Date.now()) {
 
 // Weekly loss rate (kg/week) over the last 7 to 14 days of records, or null when it cannot be told.
 // Only after the first month of records: early loss is mostly water and glycogen
-// (Fasting/informe-general-ayuno-intermitente.md, «No escales si»).
+// (Fasting/fichas/ficha-easl-2016.md; «tras el primer mes»: Fasting/informe-general-ayuno-intermitente.md).
 export const FAST_LOSS_KG_PER_WEEK = 1.5;
 export function weeklyLossRate(weights) {
   if (weights.length < 2) return null;

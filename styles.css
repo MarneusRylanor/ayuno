@@ -875,3 +875,9 @@ details.myths summary { min-height: 44px; display: flex; align-items: center; }
 .sv-progress span { background: linear-gradient(90deg, #e8623a, var(--amber), var(--gold)); }
 .tab.active { color: var(--gold); }
 @media (prefers-contrast: more) { .topbar h1 { background: none; color: var(--text); } }
+
+/* ---------- Simple mode: fasting only, larger type, no game layer ---------- */
+body.simple .tab[data-tab="realm"], body.simple .live-strip, body.simple .battle, body.simple .guardian, body.simple .rank-offer { display: none !important; }
+body.simple .view, body.simple .sheet { zoom: 1.12; }
+body.simple .tab span { font-size: 12.5px; }
+body.simple .topbar h1 { font-size: 24px; }

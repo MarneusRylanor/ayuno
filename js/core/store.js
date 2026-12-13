@@ -9,7 +9,7 @@ import { t } from '../i18n/index.js';
 // State shape (version 1):
 // {
 //   version: 1,
-//   settings: { protocolId, safetyAcceptedAt, medicalAckAt, theme, supportOff? },
+//   settings: { protocolId, safetyAcceptedAt, medicalAckAt, theme, supportOff?, simple? },
 //   active: null | { start, targetHours, protocolId },
 //   fasts: [{ id, start, end, targetHours, protocolId, note }],
 //   weights: [{ id, at, kg }],
@@ -80,6 +80,8 @@ export function normalize(raw) {
     medicalAckAt: isNum(s.medicalAckAt) ? s.medicalAckAt : null,
     // Hard-hour nudges are on unless the user turned them off.
     ...(s.supportOff === true ? { supportOff: true } : {}),
+    // Simple mode: fasting only, larger type, game layer hidden (it keeps counting underneath).
+    ...(s.simple === true ? { simple: true } : {}),
   };
   const a = raw.active;
   if (a && isNum(a.start) && isTarget(a.targetHours)) {
