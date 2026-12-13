@@ -229,7 +229,7 @@ function valueAt(history, t, fallback) {
 }
 
 // ---------- Loot & Tree (§9) ----------
-const LOOT = {
+export const LOOT = {
   restos: ['cenizas', 'escamas', 'plumas', 'hierro', t('polvo de luna'), t('ámbar')],
   cosmetics: [t('Hoja de plata'), t('Fruto de brasa'), t('Runa del alba'), t('Hoja de niebla'), t('Fruto de roble'), t('Runa del cuervo'), t('Hoja dorada'), t('Runa de la sierpe')],
 };
