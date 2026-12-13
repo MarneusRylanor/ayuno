@@ -90,7 +90,7 @@ export function moveTabPill(bar) {
 }
 
 // Spark burst from an element (start of a fast, rest, oath…).
-export function sparks(el, { count = 18, colors = ['#FFB547', '#FFE2A8', '#3DDC97', '#8B7CFF'] } = {}) {
+export function sparks(el, { count = 18, colors = ['#FFB547', '#FFE2A8', '#3DDC97', '#FF8A5C'] } = {}) {
   if (!el || reduceMotion()) return;
   const r = el.getBoundingClientRect();
   const layer = document.createElement('div');

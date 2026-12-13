@@ -223,7 +223,7 @@ function ringSvg(targetHours, done) {
         <stop offset="0" stop-color="#FFB547"/>
         <stop offset="0.35" stop-color="#3DDC97"/>
         <stop offset="0.7" stop-color="#2EC5E8"/>
-        <stop offset="1" stop-color="#8B7CFF"/>
+        <stop offset="1" stop-color="#FF8A5C"/>
       </linearGradient>
     </defs>
     <circle class="ring-track" cx="160" cy="160" r="${R}"/>
@@ -431,8 +431,8 @@ function weightChart(weights) {
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.kg).toFixed(1)}`).join(' ');
   const area = /* i18n-ignore */ `${line} L${x(pts.length - 1).toFixed(1)} ${H - 12} L${x(0).toFixed(1)} ${H - 12} Z`;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t`Evolución del peso`}" style="height:120px">
-    <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8B7CFF" stop-opacity=".45"/><stop offset="1" stop-color="#8B7CFF" stop-opacity="0"/></linearGradient></defs>
-    <path d="${area}" fill="url(#wg)"/><path d="${line}" fill="none" stroke="#8B7CFF" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2EC5E8" stop-opacity=".45"/><stop offset="1" stop-color="#2EC5E8" stop-opacity="0"/></linearGradient></defs>
+    <path d="${area}" fill="url(#wg)"/><path d="${line}" fill="none" stroke="#2EC5E8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${x(pts.length - 1)}" cy="${y(pts[pts.length - 1].kg)}" r="4.5" fill="#fff"/>
     <text x="10" y="${H - 1}">${t`${pts[0].kg.toFixed(1)} kg`}</text><text x="${W - 10}" y="${H - 1}" text-anchor="end">${t`${pts[pts.length - 1].kg.toFixed(1)} kg`}</text></svg>`;
 }

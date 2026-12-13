@@ -105,7 +105,7 @@ export const PHASES = [
     fromHour: 24,
     toHour: 48,
     title: t('Ayuno largo'),
-    color: '#8B7CFF',
+    color: '#FF8A5C',
     facts: [
       {
         label: 'MEDIDO',

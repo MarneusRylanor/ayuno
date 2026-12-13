@@ -1,5 +1,5 @@
 // Lightweight canvas confetti (~1.5 s). Callers skip it when prefers-reduced-motion is set.
-const COLORS = ['#FFB547', '#3DDC97', '#2EC5E8', '#8B7CFF', '#FF5C7A', '#F5F7FF'];
+const COLORS = ['#FFB547', '#3DDC97', '#2EC5E8', '#FF8A5C', '#FF5C7A', '#F5F7FF'];
 
 export function launchConfetti(canvas, count = 120) {
   if (!canvas) return;

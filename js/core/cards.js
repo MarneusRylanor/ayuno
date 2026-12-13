@@ -56,7 +56,7 @@ export function availableCards(state, d, now = Date.now()) {
     kicker: rank.id === 'aprendiz' ? t('Mi clase') : t`Ahora soy ${rank.name}`,
     title: cls.name,
     subtitle: t`${rank.name} · Nivel ${d.level.level} · ${d.power.toLocaleString(locale())} de Poder`,
-    accent: '#8B7CFF',
+    accent: '#FF8A5C',
   });
   cards.push({
     id: `tree-${d.tree.name}`,
